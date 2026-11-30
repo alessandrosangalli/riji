@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { DRIVE_FILE_NAME } from '../config'
 import { driveConfigured } from '../env'
+import { parseData } from '../lib/schema'
 import { connectGoogle, disconnectGoogle, exportJson, resetDevice } from '../sync'
 import { actions, showToast, useStore } from '../store'
 import { Sheet } from './Sheet'
@@ -21,10 +22,24 @@ export const SettingsSheet = () => {
   const mode = useStore((s) => s.mode)
   const sync = useStore((s) => s.sync)
   const [confirmReset, setConfirmReset] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   if (!open) return null
   const close = () => {
     setConfirmReset(false)
     actions.openSettings(false)
+  }
+  const importFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    let data = null
+    try {
+      data = parseData(JSON.parse(await file.text()))
+    } catch {
+      /* not JSON */
+    }
+    if (data) actions.importData(data)
+    else showToast('That file is not a Riji export')
   }
   const connect = () =>
     connectGoogle()
@@ -63,6 +78,10 @@ export const SettingsSheet = () => {
         <Row onClick={() => exportJson(useStore.getState().data)} hint=".json">
           Export data
         </Row>
+        <Row onClick={() => fileInput.current?.click()} hint="replaces current">
+          Import data
+        </Row>
+        <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={importFile} />
         <Row danger onClick={() => (confirmReset ? resetDevice() : setConfirmReset(true))}>
           {confirmReset ? 'Tap again to erase' : 'Erase data on this device'}
         </Row>

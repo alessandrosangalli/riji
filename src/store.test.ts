@@ -56,3 +56,15 @@ describe('timer', () => {
     expect(useStore.getState().data.done[KEY]?.music).toBe(1)
   })
 })
+
+describe('import', () => {
+  it('replaces the data and can be undone', () => {
+    const before = useStore.getState().data
+    const incoming = { ...sampleData(), tasks: sampleData().tasks.slice(0, 2) }
+    actions.importData(incoming)
+    expect(useStore.getState().data.tasks).toHaveLength(2)
+    expect(useStore.getState().data.updatedAt).toBeGreaterThanOrEqual(before.updatedAt)
+    useStore.getState().toast?.undo?.()
+    expect(useStore.getState().data.tasks).toHaveLength(6)
+  })
+})

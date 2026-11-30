@@ -147,6 +147,17 @@ export const actions = {
     showToast('Timer cancelled')
   },
 
+  /** Replaces everything with an exported file. Undo restores what was there. */
+  importData: (incoming: AppData) => {
+    const before = get().data
+    if (before.run) disarmAlarm()
+    mutate(() => ({ ...incoming, run: null }))
+    set({ focusOpen: false, finished: null, settingsOpen: false })
+    showToast(`Imported ${incoming.tasks.length} task${incoming.tasks.length === 1 ? '' : 's'}`, () =>
+      mutate(() => ({ ...before, run: null })),
+    )
+  },
+
   openFocus: (open: boolean) => set((s) => ({ focusOpen: open, finished: open ? s.finished : null })),
 }
 
