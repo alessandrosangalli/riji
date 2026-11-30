@@ -1,8 +1,8 @@
-export const DOW = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const
-export const DOW_LONG = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'] as const
+export const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
+export const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 export const MONTHS = [
-  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
 ] as const
 /** Weekdays in display order, Monday first. 0 = Sunday, like Date#getDay. */
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const
@@ -27,6 +27,9 @@ export const todayKey = () => dayKey(new Date())
 
 /** Monday of the week containing `d`. */
 export const weekStart = (d: Date) => addDays(d, -((d.getDay() + 6) % 7))
+
+/** "November 30" */
+export const formatMonthDay = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getDate()}`
 
 /** mm:ss, or h:mm:ss from one hour up. Rounds up so 00:00 only shows at the end. */
 export const formatCountdown = (ms: number) => {

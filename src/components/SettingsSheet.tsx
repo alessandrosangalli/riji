@@ -1,10 +1,20 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { DRIVE_FILE_NAME } from '../config'
 import { driveConfigured } from '../env'
 import { connectGoogle, disconnectGoogle, exportJson, resetDevice } from '../sync'
 import { actions, showToast, useStore } from '../store'
 import { Sheet } from './Sheet'
 
-const row = 'flex h-13 w-full items-center justify-between rounded-2xl bg-soft px-4 text-left font-medium'
+const Row = ({ onClick, hint, danger, disabled, children }: { onClick: () => void; hint?: string; danger?: boolean; disabled?: boolean; children: ReactNode }) => (
+  <button
+    disabled={disabled}
+    onClick={onClick}
+    className={`flex h-14 w-full items-center justify-between border-b border-rule text-left text-[16px] disabled:opacity-40 ${danger ? 'text-danger' : 'hover:bg-wash'}`}
+  >
+    {children}
+    {hint && <span className="font-mono text-[12px] text-mute">{hint}</span>}
+  </button>
+)
 
 export const SettingsSheet = () => {
   const open = useStore((s) => s.settingsOpen)
@@ -16,53 +26,46 @@ export const SettingsSheet = () => {
     setConfirmReset(false)
     actions.openSettings(false)
   }
+  const connect = () =>
+    connectGoogle()
+      .then(() => {
+        close()
+        showToast('Connected to Google Drive')
+      })
+      .catch(() => showToast('Could not connect to Google'))
 
   return (
-    <Sheet onClose={close} label="Ajustes">
-      <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em]">Ajustes</h2>
-      <p className="mt-1 mb-5 text-[15px] text-mute">
+    <Sheet onClose={close} label="Settings">
+      <h2 className="font-serif text-[32px] leading-none">Settings</h2>
+      <p className="mt-2 mb-5 text-[15px] text-mute">
         {mode === 'google'
-          ? `Salvando no seu Google Drive, no arquivo Tarefas.json.${sync === 'needs-auth' ? ' Sessão expirada.' : ''}`
-          : 'Sem login. Tudo fica só neste aparelho.'}
+          ? `Saved to your Google Drive as ${DRIVE_FILE_NAME}.${sync === 'needs-auth' ? ' Session expired.' : ''}`
+          : 'No account. Everything stays on this device.'}
       </p>
 
-      <div className="space-y-2">
+      <div className="border-t border-rule">
         {mode === 'google' ? (
           <>
             {sync === 'needs-auth' && (
-              <button className={`${row} bg-acc text-on-acc`} onClick={() => connectGoogle().catch(() => showToast('Não foi possível conectar'))}>
-                Reconectar ao Google
-              </button>
+              <Row onClick={connect} hint="sign in">
+                Reconnect Google
+              </Row>
             )}
-            <button className={row} onClick={disconnectGoogle}>
-              Sair do Google <span className="text-sm text-mute">dados ficam aqui</span>
-            </button>
+            <Row onClick={disconnectGoogle} hint="data stays here">
+              Sign out of Google
+            </Row>
           </>
         ) : (
-          <button
-            className={`${row} disabled:opacity-50`}
-            disabled={!driveConfigured}
-            onClick={() =>
-              connectGoogle()
-                .then(() => {
-                  close()
-                  showToast('Conectado ao Google Drive')
-                })
-                .catch(() => showToast('Não foi possível conectar'))
-            }
-          >
-            Salvar no Google Drive <span className="text-sm text-mute">{driveConfigured ? 'entrar' : 'em breve'}</span>
-          </button>
+          <Row onClick={connect} disabled={!driveConfigured} hint={driveConfigured ? 'sign in' : 'soon'}>
+            Save to Google Drive
+          </Row>
         )}
-        <button className={row} onClick={() => exportJson(useStore.getState().data)}>
-          Exportar dados <span className="text-sm text-mute">.json</span>
-        </button>
-        <button
-          className={`${row} ${confirmReset ? 'bg-danger text-bg' : 'text-danger'}`}
-          onClick={() => (confirmReset ? resetDevice() : setConfirmReset(true))}
-        >
-          {confirmReset ? 'Toque de novo para apagar' : 'Apagar dados deste aparelho'}
-        </button>
+        <Row onClick={() => exportJson(useStore.getState().data)} hint=".json">
+          Export data
+        </Row>
+        <Row danger onClick={() => (confirmReset ? resetDevice() : setConfirmReset(true))}>
+          {confirmReset ? 'Tap again to erase' : 'Erase data on this device'}
+        </Row>
       </div>
     </Sheet>
   )

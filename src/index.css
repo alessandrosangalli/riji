@@ -1,29 +1,38 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/manrope';
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 
+/*
+ * A paper notebook: ruled lines, a red margin rule, ink, and a highlighter for what is live.
+ * Square corners everywhere.
+ */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ffffff, #121212);
-  --ink: light-dark(#151515, #f1f1f1);
-  --mute: light-dark(#8b8b8b, #8a8a8a);
-  --line: light-dark(#ececec, #242424);
-  --soft: light-dark(#f4f4f3, #1c1c1c);
-  --acc: light-dark(#e6a812, #f0b82e);
-  --danger: light-dark(#c8371d, #ff7a62);
+  --paper: light-dark(#fbfaf6, #111110);
+  --ink: light-dark(#1b1b1a, #ecebe6);
+  --mute: light-dark(#8d8a83, #7f7c76);
+  --rule: light-dark(#e6e2d8, #262522);
+  --margin: light-dark(#e2a59b, #6e3a33);
+  --wash: light-dark(#f2f0ea, #1a1918);
+  --marker: light-dark(#f5d04a, #e3b82d);
+  --danger: light-dark(#b23a26, #f0806a);
 }
 
 @theme inline {
-  --color-bg: var(--bg);
+  --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-mute: var(--mute);
-  --color-line: var(--line);
-  --color-soft: var(--soft);
-  --color-acc: var(--acc);
-  --color-on-acc: #1c1500;
+  --color-rule: var(--rule);
+  --color-margin: var(--margin);
+  --color-wash: var(--wash);
+  --color-marker: var(--marker);
+  --color-on-marker: #1b1b1a;
   --color-danger: var(--danger);
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-display: 'Manrope Variable', system-ui, sans-serif;
+  --font-sans: 'Geist Variable', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 }
 
 @layer base {
@@ -33,17 +42,24 @@
     min-height: 100%;
   }
   body {
-    @apply bg-bg text-ink font-sans antialiased;
+    @apply bg-paper font-sans text-ink antialiased;
     -webkit-tap-highlight-color: transparent;
     overflow-x: clip;
   }
   button {
     cursor: pointer;
   }
-  input[type='time'],
-  input[type='date'] {
-    min-height: 44px;
+  :focus-visible {
+    outline: 1.5px solid var(--ink);
+    outline-offset: 2px;
   }
+}
+
+/* A highlighter stroke behind text, like a marker in a notebook. */
+@utility marker {
+  background: linear-gradient(transparent 38%, color-mix(in srgb, var(--marker) 70%, transparent) 38%, color-mix(in srgb, var(--marker) 70%, transparent) 92%, transparent 92%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 @utility tabular {
@@ -52,12 +68,12 @@
 
 @keyframes sheet-up {
   from {
-    transform: translateY(40px);
-    opacity: 0.4;
+    transform: translateY(32px);
+    opacity: 0;
   }
 }
 @utility animate-sheet {
-  animation: sheet-up 0.22s ease-out;
+  animation: sheet-up 0.2s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

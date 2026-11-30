@@ -1,19 +1,21 @@
-# Tarefas
+# Notebook
 
-Tarefas diárias, minimalistas, com timer. Web app instalável (PWA) que roda no celular, sem servidor:
-os dados ficam no próprio aparelho ou num arquivo `Tarefas.json` no Google Drive de quem faz login.
+> Working name — the final name is still being decided. It lives in `src/config.ts`, `package.json`, `index.html` and the PWA manifest in `vite.config.ts`.
 
-- **Com timer**: ▶ inicia uma contagem; ao fim apita, vibra e marca como feita.
-- **Só checkbox**: marcar e desmarcar.
-- **Horários por dia da semana**: a mesma tarefa pode ter horários e durações diferentes em dias diferentes.
-- **Um dia só**: tarefa avulsa numa data.
+A quiet daily notebook for tasks, with a focus timer. An installable web app (PWA) that works on your phone with no server:
+your data stays on the device, or in a single JSON file in the Google Drive of whoever signs in.
+
+- **Timer tasks**: ▶ starts a countdown; when it ends it chimes, vibrates and checks the task off.
+- **Checkbox tasks**: tick and untick.
+- **Different times on different days**: one task can have its own time and duration per weekday.
+- **One-off tasks** on a single date.
 
 ## Stack
 
 Vite 8 · React 19 · TypeScript 6 · Tailwind CSS 4 · Zustand 5 · Zod 4 · vite-plugin-pwa · Vitest.
-Login com Google Identity Services e Drive REST via `fetch` (escopo `drive.file`: o app só enxerga os arquivos que ele mesmo criou).
+Google sign-in through Google Identity Services and Drive REST via `fetch`, with the `drive.file` scope (the app only sees files it created).
 
-## Rodar
+## Develop
 
 ```bash
 npm install
@@ -22,29 +24,29 @@ npm run test:run
 npm run build
 ```
 
-Sem `VITE_GOOGLE_CLIENT_ID` o app roda só no modo sem login (localStorage).
+Without `VITE_GOOGLE_CLIENT_ID` the app runs in no-account mode only (localStorage).
 
-## Ativar o Google Drive
+## Turning on Google Drive
 
-1. No [Google Cloud Console](https://console.cloud.google.com/), crie um projeto e ative a **Google Drive API**.
-2. Em *Google Auth Platform → Branding/Audience*, configure a tela de consentimento (tipo **External**) e adicione seu e-mail como usuário de teste.
-   O escopo `drive.file` não é sensível, então dá para publicar o app sem verificação do Google.
-3. Em *Clients*, crie um **OAuth client ID** do tipo *Web application* com estas origens JavaScript autorizadas:
+1. In the [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Drive API**.
+2. Under *Google Auth Platform → Branding / Audience*, set up the consent screen (**External**) and add yourself as a test user.
+   `drive.file` is a non-sensitive scope, so the app can be published without Google's verification review.
+3. Under *Clients*, create an **OAuth client ID** of type *Web application* with these authorised JavaScript origins:
    - `http://localhost:5173`
-   - `https://<seu-usuario>.github.io`
-4. Local: copie `.env.example` para `.env.local` e preencha `VITE_GOOGLE_CLIENT_ID`.
-5. GitHub: em *Settings → Secrets and variables → Actions*, crie o secret `VITE_GOOGLE_CLIENT_ID`.
+   - `https://<your-user>.github.io`
+4. Locally: copy `.env.example` to `.env.local` and fill in `VITE_GOOGLE_CLIENT_ID`.
+5. On GitHub: *Settings → Secrets and variables → Actions*, add the secret `VITE_GOOGLE_CLIENT_ID`.
 
-Não é preciso API key nem client secret.
+No API key or client secret is needed.
 
-## Publicar no GitHub Pages
+## Deploying to GitHub Pages
 
-O workflow `.github/workflows/deploy.yml` testa, compila e publica a cada push na `main`.
-No repositório, em *Settings → Pages*, escolha **Source: GitHub Actions**.
+`.github/workflows/deploy.yml` tests, builds and publishes on every push to `main`.
+In the repository, set *Settings → Pages → Source* to **GitHub Actions**.
 
-## Como os dados são salvos
+## How data is stored
 
-- Sempre em `localStorage` (funciona offline).
-- No modo Google, também em `Tarefas.json` no Drive, ~1 s depois de cada mudança.
-  Ao abrir o app ou voltar para ele, a versão mais recente (por `updatedAt`) vence.
-- O token do Google dura 1 hora; quando expira aparece **Reconectar** ao lado da data.
+- Always in `localStorage`, so it works offline.
+- In Google mode, also in `Notebook.json` in your Drive, about a second after each change.
+  When the app opens or comes back to the foreground, the most recent version (by `updatedAt`) wins.
+- Google access tokens last an hour; when one expires, **Reconnect** appears next to the date.

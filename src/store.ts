@@ -71,7 +71,7 @@ export const actions = {
     const task = before.tasks.find((t) => t.id === id)
     mutate((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== id), run: d.run?.taskId === id ? null : d.run }))
     if (before.run?.taskId === id) set({ focusOpen: false })
-    showToast(`“${task?.title ?? 'Tarefa'}” apagada`, () =>
+    showToast(`“${task?.title ?? 'Task'}” deleted`, () =>
       mutate((d) => ({ ...d, tasks: before.tasks, run: before.run })),
     )
   },
@@ -89,7 +89,7 @@ export const actions = {
     const task = data.tasks.find((t) => t.id === taskId)
     const rule = task && ruleFor(task, new Date(`${key}T12:00`))
     if (!rule) return
-    if (data.run && data.run.taskId !== taskId) showToast('Timer anterior cancelado')
+    if (data.run && data.run.taskId !== taskId) showToast('Previous timer cancelled')
     const total = rule.min * 60_000
     mutate((d) => ({ ...d, run: { taskId, date: key, total, end: Date.now() + total, paused: false, left: total } }))
     set({ focusOpen: true, finished: null })
@@ -121,7 +121,7 @@ export const actions = {
   cancelTimer: () => {
     mutate((d) => ({ ...d, run: null }))
     set({ focusOpen: false })
-    showToast('Timer cancelado')
+    showToast('Timer cancelled')
   },
 
   openFocus: (open: boolean) => set((s) => ({ focusOpen: open, finished: open ? s.finished : null })),

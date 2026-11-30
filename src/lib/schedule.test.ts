@@ -6,7 +6,7 @@ import { sampleData } from './seed'
 
 const music: Task = {
   id: 'm',
-  title: 'Estudar música',
+  title: 'Study music',
   mode: 'timer',
   rules: [
     { days: [1, 3, 5], time: '18:15', min: 30 },
@@ -45,7 +45,7 @@ describe('instancesFor', () => {
 describe('progressFor', () => {
   it('counts done tasks for the day', () => {
     const data = sampleData()
-    data.done['2026-11-30'] = { russo: 1, leitura: 1 }
+    data.done['2026-11-30'] = { russian: 1, reading: 1 }
     expect(progressFor(data, day('2026-11-30'))).toEqual({ done: 2, total: 6 })
   })
 })

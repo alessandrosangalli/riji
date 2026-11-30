@@ -4,14 +4,15 @@
  * Uses Google Identity Services (token model) + Drive REST via fetch. Scope is
  * `drive.file`, so the app can only see files it created itself, and no API key is needed.
  */
+import { DRIVE_FILE_NAME, STORAGE_PREFIX } from '../config'
 import { GOOGLE_CLIENT_ID } from '../env'
 import { parseData, type AppData } from '../lib/schema'
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file'
-const FILE_NAME = 'Tarefas.json'
-const APP_TAG = 'tarefas-app'
-const TOKEN_KEY = 'tarefas.google.token'
-const FILE_KEY = 'tarefas.google.fileId'
+const FILE_NAME = DRIVE_FILE_NAME
+const APP_TAG = `${STORAGE_PREFIX}-app`
+const TOKEN_KEY = `${STORAGE_PREFIX}.google.token`
+const FILE_KEY = `${STORAGE_PREFIX}.google.fileId`
 
 export class AuthError extends Error {
   constructor() {
@@ -58,7 +59,7 @@ const loadGis = () =>
     s.onload = () => resolve()
     s.onerror = () => {
       gisPromise = null
-      reject(new Error('Não foi possível carregar o login do Google'))
+      reject(new Error('Could not load Google sign-in'))
     }
     document.head.appendChild(s)
   }))
@@ -74,12 +75,12 @@ export const signIn = async (prompt: '' | 'select_account' = ''): Promise<void> 
       client_id: GOOGLE_CLIENT_ID,
       scope: SCOPE,
       callback: (resp) => {
-        if (resp.error || !resp.access_token) return reject(new Error(resp.error ?? 'Login cancelado'))
+        if (resp.error || !resp.access_token) return reject(new Error(resp.error ?? 'Sign-in cancelled'))
         token = { value: resp.access_token, exp: Date.now() + (Number(resp.expires_in) || 3600) * 1000 }
         remember(TOKEN_KEY, JSON.stringify(token))
         resolve()
       },
-      error_callback: (err) => reject(new Error(err.message ?? err.type ?? 'Login cancelado')),
+      error_callback: (err) => reject(new Error(err.message ?? err.type ?? 'Sign-in cancelled')),
     })
     client.requestAccessToken({ prompt })
   })

@@ -20,10 +20,10 @@ export const App = () => {
     <>
       <DayView />
       <button
-        aria-label="Nova tarefa"
+        aria-label="New task"
         onClick={() => actions.openEditor('new')}
-        className={`fixed right-[max(16px,calc(50vw-264px))] z-[5] grid size-14 place-items-center rounded-full bg-ink text-bg shadow-lg transition-[bottom,transform] active:scale-90 ${
-          barVisible ? 'bottom-[calc(96px+env(safe-area-inset-bottom))]' : 'bottom-[calc(22px+env(safe-area-inset-bottom))]'
+        className={`fixed right-[max(16px,calc(50vw-264px))] z-[5] grid size-14 place-items-center bg-ink text-paper transition-[bottom,transform] active:scale-95 ${
+          barVisible ? 'bottom-[calc(88px+env(safe-area-inset-bottom))]' : 'bottom-[calc(22px+env(safe-area-inset-bottom))]'
         }`}
       >
         <PlusIcon className="size-6" />

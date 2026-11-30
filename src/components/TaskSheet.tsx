@@ -43,23 +43,15 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
 
 const minutes = (v: string) => Math.min(1440, Math.max(1, Math.round(Number(v)) || 30))
 
-const Segmented = <T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T
-  options: [T, string][]
-  onChange: (v: T) => void
-}) => (
-  <div className="mb-2.5 grid grid-cols-2 rounded-2xl bg-soft p-1">
+const Segmented = <T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) => (
+  <div className="grid grid-cols-2 border border-rule">
     {options.map(([v, label]) => (
       <button
         key={v}
         type="button"
         aria-pressed={value === v}
         onClick={() => onChange(v)}
-        className={`h-10 rounded-xl text-[15px] ${value === v ? 'bg-bg font-semibold text-ink shadow-sm' : 'font-medium text-mute'}`}
+        className={`h-11 text-[15px] transition-colors ${value === v ? 'bg-ink text-paper' : 'text-mute hover:text-ink'}`}
       >
         {label}
       </button>
@@ -67,8 +59,8 @@ const Segmented = <T extends string>({
   </div>
 )
 
-const field = 'h-11 w-full rounded-xl border border-line bg-soft px-2.5 text-base text-ink'
-const labelCls = 'flex flex-[1_1_110px] flex-col gap-1 text-[13px] text-mute'
+const field = 'h-11 w-full border-b border-rule bg-transparent font-mono text-[15px] text-ink outline-none focus:border-ink'
+const labelCls = 'flex flex-[1_1_110px] flex-col font-mono text-[11px] text-mute'
 
 export const TaskSheet = () => {
   const editing = useStore((s) => s.editing)
@@ -101,28 +93,26 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const title = d.title.trim()
-    if (!title) return setError('Dê um nome para a tarefa.')
+    if (!title) return setError('Give the task a name.')
     let rules: Task['rules']
     if (d.once) {
-      if (!d.one.date) return setError('Escolha o dia.')
+      if (!d.one.date) return setError('Pick a date.')
       rules = [{ date: d.one.date, time: d.one.time, min: minutes(d.one.min) }]
     } else {
-      rules = d.slots
-        .filter((s) => s.days.length)
-        .map((s) => ({ days: [...s.days].sort(), time: s.time, min: minutes(s.min) }))
-      if (!rules.length) return setError('Escolha pelo menos um dia.')
+      rules = d.slots.filter((s) => s.days.length).map((s) => ({ days: [...s.days].sort(), time: s.time, min: minutes(s.min) }))
+      if (!rules.length) return setError('Pick at least one day.')
     }
     actions.saveTask({ id: d.id ?? newId(), title, mode: d.mode, rules })
     actions.closeEditor()
   }
 
   return (
-    <Sheet onClose={actions.closeEditor} label={d.id ? 'Editar tarefa' : 'Nova tarefa'}>
+    <Sheet onClose={actions.closeEditor} label={d.id ? 'Edit task' : 'New task'}>
       <form onSubmit={submit} noValidate>
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl font-extrabold tracking-[-0.02em]">{d.id ? 'Editar' : 'Nova tarefa'}</h2>
-          <button type="button" className="p-2.5 text-[15px] text-mute" onClick={actions.closeEditor}>
-            Cancelar
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-serif text-[32px] leading-none">{d.id ? 'Edit' : 'New task'}</h2>
+          <button type="button" className="py-2 text-[15px] text-mute underline-offset-4 hover:text-ink hover:underline" onClick={actions.closeEditor}>
+            Cancel
           </button>
         </div>
 
@@ -132,68 +122,66 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
           value={d.title}
           maxLength={120}
           autoComplete="off"
-          placeholder="O que você vai fazer?"
+          placeholder="What will you do?"
           onChange={(e) => patch({ title: e.target.value })}
-          className="mt-2.5 mb-4 w-full border-b-2 border-line bg-transparent py-3 text-xl font-medium outline-none placeholder:text-mute focus:border-acc"
+          className="mt-5 mb-6 w-full border-b border-ink bg-transparent pb-2 text-xl outline-none placeholder:text-mute"
         />
 
-        <Segmented value={d.mode} onChange={(mode) => patch({ mode })} options={[['timer', 'Com timer'], ['check', 'Só checkbox']]} />
-        <Segmented
-          value={d.once ? 'once' : 'repeat'}
-          onChange={(v) => patch({ once: v === 'once' })}
-          options={[['repeat', 'Repete'], ['once', 'Um dia só']]}
-        />
+        <div className="space-y-2">
+          <Segmented value={d.mode} onChange={(mode) => patch({ mode })} options={[['timer', 'Timer'], ['check', 'Checkbox']]} />
+          <Segmented value={d.once ? 'once' : 'repeat'} onChange={(v) => patch({ once: v === 'once' })} options={[['repeat', 'Repeats'], ['once', 'One day']]} />
+        </div>
 
-        <div className="mt-4 space-y-2.5">
+        <div className="mt-6 space-y-3">
           {d.once ? (
-            <div className="flex flex-wrap items-end gap-2.5 rounded-2xl border border-line p-3">
+            <div className="flex flex-wrap items-end gap-4 border border-rule p-3">
               <label className={labelCls}>
-                Dia
+                Date
                 <input type="date" className={field} value={d.one.date} onChange={(e) => patch({ one: { ...d.one, date: e.target.value } })} />
               </label>
               <label className={labelCls}>
-                Horário
+                Time
                 <input type="time" className={field} value={d.one.time} onChange={(e) => patch({ one: { ...d.one, time: e.target.value } })} />
               </label>
               {isTimer && (
                 <label className={labelCls}>
-                  Minutos
+                  Minutes
                   <input type="number" inputMode="numeric" min={1} className={field} value={d.one.min} onChange={(e) => patch({ one: { ...d.one, min: e.target.value } })} />
                 </label>
               )}
             </div>
           ) : (
             d.slots.map((s, i) => (
-              <div key={i} className="rounded-2xl border border-line p-3">
-                <div className="mb-3 grid grid-cols-7 gap-1">
+              <div key={i} className="border border-rule p-3">
+                <div className="grid grid-cols-7 border border-rule">
                   {WEEK_ORDER.map((dow) => (
                     <button
                       key={dow}
                       type="button"
                       aria-pressed={s.days.includes(dow)}
                       onClick={() => toggleDay(i, dow)}
-                      className={`h-[38px] rounded-[10px] text-[13px] font-semibold ${s.days.includes(dow) ? 'bg-ink text-bg' : 'bg-soft text-mute'}`}
+                      className={`h-10 border-r border-rule font-mono text-[12px] last:border-r-0 ${s.days.includes(dow) ? 'bg-ink text-paper' : 'text-mute hover:text-ink'}`}
                     >
                       {DOW[dow]}
                     </button>
                   ))}
                 </div>
-                <div className="flex flex-wrap items-end gap-2.5">
+                <div className="mt-3 flex flex-wrap items-end gap-4">
                   <label className={labelCls}>
-                    Horário
+                    Time
                     <input type="time" className={field} value={s.time} onChange={(e) => patchSlot(i, { time: e.target.value })} />
                   </label>
                   {isTimer && (
                     <label className={labelCls}>
-                      Minutos
+                      Minutes
                       <input type="number" inputMode="numeric" min={1} className={field} value={s.min} onChange={(e) => patchSlot(i, { min: e.target.value })} />
                     </label>
                   )}
                   {d.slots.length > 1 && (
                     <button
                       type="button"
-                      aria-label="Remover horário"
-                      className="size-11 shrink-0 rounded-xl bg-soft text-xl text-mute"
+                      aria-label="Remove slot"
+                      className="size-11 shrink-0 border border-rule text-xl text-mute hover:border-ink hover:text-ink"
                       onClick={() => patch({ slots: d.slots.filter((_, j) => j !== i) })}
                     >
                       ×
@@ -206,31 +194,31 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
           {!d.once && (
             <button
               type="button"
-              className="h-11 w-full rounded-2xl border-[1.5px] border-dashed border-line font-medium"
+              className="h-11 w-full border border-dashed border-mute/60 text-[15px] text-mute hover:border-ink hover:text-ink"
               onClick={() => patch({ slots: [...d.slots, { days: [], time: '', min: d.slots.at(-1)?.min ?? '30' }] })}
             >
-              + Outro horário em outros dias
+              + Another time on other days
             </button>
           )}
         </div>
 
-        {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+        {error && <p className="mt-3 text-sm text-danger">{error}</p>}
 
-        <div className="mt-4 flex gap-2.5">
+        <div className="mt-6 flex gap-2">
           {d.id && (
             <button
               type="button"
-              className="h-13 rounded-2xl bg-soft px-5 font-semibold text-danger"
+              className="h-13 border border-rule px-5 text-danger hover:border-danger"
               onClick={() => {
                 actions.deleteTask(d.id!)
                 actions.closeEditor()
               }}
             >
-              Apagar
+              Delete
             </button>
           )}
-          <button type="submit" className="h-13 flex-1 rounded-2xl bg-acc font-semibold text-on-acc">
-            Salvar
+          <button type="submit" className="h-13 flex-1 bg-ink font-medium text-paper">
+            Save
           </button>
         </div>
       </form>

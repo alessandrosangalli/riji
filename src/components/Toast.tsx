@@ -15,20 +15,20 @@ export const Toast = () => {
   return (
     <div
       role="status"
-      className={`fixed left-1/2 z-30 flex max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-4 rounded-2xl bg-ink px-4 py-3 text-[15px] text-bg shadow-lg ${
-        lifted ? 'bottom-[calc(170px+env(safe-area-inset-bottom))]' : 'bottom-[calc(96px+env(safe-area-inset-bottom))]'
+      className={`fixed left-[max(5vw,16px)] z-30 flex max-w-[calc(100vw-120px)] items-center gap-5 bg-ink px-4 py-3 text-[15px] text-paper ${
+        lifted ? 'bottom-[calc(88px+env(safe-area-inset-bottom))]' : 'bottom-[calc(22px+env(safe-area-inset-bottom))]'
       }`}
     >
       <span className="truncate">{toast.message}</span>
       {toast.undo && (
         <button
-          className="shrink-0 font-semibold text-acc"
+          className="shrink-0 underline decoration-marker decoration-2 underline-offset-4"
           onClick={() => {
             toast.undo?.()
             useStore.setState({ toast: null })
           }}
         >
-          Desfazer
+          Undo
         </button>
       )}
     </div>

@@ -1,9 +1,8 @@
 import { useRef } from 'react'
-import { DOW, DOW_LONG, MONTHS, addDays, dayKey, parseDayKey, todayKey, weekStart } from '../lib/date'
+import { DOW, DOW_LONG, addDays, dayKey, formatMonthDay, parseDayKey, todayKey, weekStart } from '../lib/date'
 import { instancesFor, isDone, progressFor } from '../lib/schedule'
 import { actions, useStore } from '../store'
 import { DotsIcon } from './icons'
-import { ProgressRing } from './ProgressRing'
 import { SyncBadge } from './SyncBadge'
 import { TaskRow } from './TaskRow'
 
@@ -18,7 +17,7 @@ export const DayView = () => {
 
   return (
     <main
-      className="mx-auto max-w-[560px] px-[max(5vw,16px)] pt-[calc(env(safe-area-inset-top)+28px)] pb-40"
+      className="mx-auto max-w-[560px] px-[max(5vw,16px)] pt-[calc(env(safe-area-inset-top)+24px)] pb-40"
       onTouchStart={(e) => {
         const t = e.touches[0]
         if (t) touch.current = { x: t.clientX, y: t.clientY }
@@ -31,51 +30,45 @@ export const DayView = () => {
         if (Math.abs(dx) > 70 && Math.abs(t.clientY - start.y) < 45) actions.shiftDay(dx < 0 ? 1 : -1)
       }}
     >
-      <header className="flex items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-[clamp(36px,10vw,46px)] leading-none font-extrabold tracking-[-0.03em]">
-            {DOW_LONG[date.getDay()]}
-          </h1>
-          <div className="mt-2 flex items-center gap-2.5 text-mute">
-            <span>
-              {date.getDate()} de {MONTHS[date.getMonth()]}
-            </span>
+      <header>
+        <div className="flex h-10 items-center justify-between font-mono text-[12px] text-mute">
+          <div className="flex items-center gap-3">
+            <span>{formatMonthDay(date)}</span>
             {day !== today && (
-              <button
-                className="rounded-full bg-soft px-2.5 py-0.5 text-[13px] font-semibold text-ink"
-                onClick={() => actions.selectDay(today)}
-              >
-                Hoje
+              <button className="text-ink underline decoration-margin underline-offset-4" onClick={() => actions.selectDay(today)}>
+                Today
               </button>
             )}
             <SyncBadge />
           </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            aria-label="Ajustes"
-            className="grid size-10 place-items-center rounded-full text-mute hover:bg-soft"
-            onClick={() => actions.openSettings(true)}
-          >
+          <button aria-label="Settings" className="-mr-2 grid size-10 place-items-center hover:text-ink" onClick={() => actions.openSettings(true)}>
             <DotsIcon className="size-5" />
           </button>
-          <ProgressRing done={done} total={total} />
+        </div>
+        <div className="flex items-end justify-between gap-4">
+          <h1 className="font-serif text-[clamp(56px,16vw,76px)] leading-[0.9] tracking-[-0.01em]">{DOW_LONG[date.getDay()]}</h1>
+          <p className="tabular pb-2 font-mono text-[13px] whitespace-nowrap text-mute" aria-label={`${done} of ${total} done`}>
+            <span className="text-ink">{done}</span> / {total}
+          </p>
+        </div>
+        <div className="mt-4 h-px bg-rule">
+          <div className="h-px bg-ink transition-[width] duration-500" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
         </div>
       </header>
 
       <WeekStrip selected={date} />
 
-      <section className="mt-2.5">
+      {/* the page: ruled lines with a red margin rule; times sit in the margin */}
+      <section className="relative mt-2 before:absolute before:inset-y-0 before:left-[60px] before:w-px before:bg-margin">
         {list.length ? (
           list.map(({ task, rule }) => (
             <TaskRow key={task.id} task={task} rule={rule} dateKey={day} done={isDone(data, task.id, day)} />
           ))
         ) : (
-          <div className="py-12 text-center text-mute">
-            Nada para {DOW_LONG[date.getDay()]?.toLowerCase()}.
-            <br />
-            <button className="mt-3.5 border-b-2 border-acc font-semibold text-ink" onClick={() => actions.openEditor('new')}>
-              Adicionar tarefa
+          <div className="border-b border-rule py-14 pl-[76px] text-mute">
+            <p className="font-serif text-2xl text-ink italic">A blank page.</p>
+            <button className="mt-2 text-[15px] underline decoration-margin underline-offset-4 hover:text-ink" onClick={() => actions.openEditor('new')}>
+              Write a task
             </button>
           </div>
         )}
@@ -90,24 +83,25 @@ const WeekStrip = ({ selected }: { selected: Date }) => {
   const selectedKey = dayKey(selected)
   const today = todayKey()
   return (
-    <nav aria-label="Semana" className="mt-6 mb-2 grid grid-cols-7 gap-1">
+    <nav aria-label="Week" className="mt-5 grid grid-cols-7 border-y border-rule">
       {Array.from({ length: 7 }, (_, i) => {
         const d = addDays(start, i)
         const key = dayKey(d)
         const { done, total } = progressFor(data, d)
         const sel = key === selectedKey
+        const complete = total > 0 && done === total
         return (
           <button
             key={key}
             aria-current={sel ? 'date' : undefined}
             onClick={() => actions.selectDay(key)}
-            className={`flex flex-col items-center gap-0.5 rounded-2xl pt-2 pb-2.5 transition-colors ${sel ? 'bg-ink text-bg' : ''}`}
+            className={`relative flex flex-col items-center gap-1 py-2.5 transition-colors ${sel ? 'bg-ink text-paper' : 'hover:bg-wash'}`}
           >
-            <small className={`text-xs ${sel ? 'opacity-60' : 'text-mute'}`}>{DOW[d.getDay()]}</small>
-            <b className={`tabular font-display text-[17px] font-bold ${!sel && key === today ? 'text-acc' : ''}`}>{d.getDate()}</b>
-            <i className={`mt-1 block h-[3px] w-[18px] overflow-hidden rounded-full ${sel ? 'bg-bg/25' : 'bg-line'}`}>
-              <em className="block h-full bg-acc" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
-            </i>
+            <small className={`font-mono text-[11px] ${sel ? 'opacity-60' : 'text-mute'}`}>{DOW[d.getDay()]}</small>
+            <b className={`tabular text-[17px] font-medium ${!sel && key === today ? 'underline decoration-margin decoration-2 underline-offset-4' : ''}`}>
+              {d.getDate()}
+            </b>
+            <i className={`block size-1 ${complete ? (sel ? 'bg-paper' : 'bg-ink') : total && done ? 'bg-mute' : 'bg-transparent'}`} />
           </button>
         )
       })}

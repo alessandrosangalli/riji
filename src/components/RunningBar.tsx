@@ -3,25 +3,27 @@ import { remainingMs } from '../lib/schedule'
 import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
 
-/** Slim bar at the bottom while a timer runs and the focus screen is minimised. */
+/** Slim bar pinned to the bottom while a timer runs and the focus screen is minimised. */
 export const RunningBar = () => {
   const run = useStore((s) => s.data.run)
   const focusOpen = useStore((s) => s.focusOpen)
   const title = useStore((s) => s.data.tasks.find((t) => t.id === s.data.run?.taskId)?.title)
   const now = useNow(!!run && !run.paused && !focusOpen)
   if (!run || focusOpen) return null
+  const left = remainingMs(run, now)
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[4] border-t border-line bg-bg/85 px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur-md">
-      <button
-        className="mx-auto flex w-full max-w-[560px] items-center gap-3 rounded-2xl bg-acc px-4 py-3 text-left text-on-acc"
-        onClick={() => actions.openFocus(true)}
-      >
-        <span className="flex-1 truncate font-semibold">{title}</span>
-        <b className="tabular font-display text-lg font-extrabold">
-          {run.paused ? 'pausado' : formatCountdown(remainingMs(run, now))}
-        </b>
-      </button>
-    </div>
+    <button
+      className="fixed inset-x-0 bottom-0 z-[4] bg-ink pb-[env(safe-area-inset-bottom)] text-left text-paper"
+      onClick={() => actions.openFocus(true)}
+    >
+      <div className="h-[3px] bg-paper/15">
+        <div className="h-full bg-marker" style={{ width: `${(1 - left / run.total) * 100}%` }} />
+      </div>
+      <div className="mx-auto flex h-16 max-w-[560px] items-center gap-3 px-[max(5vw,16px)]">
+        <span className="flex-1 truncate">{title}</span>
+        <b className="tabular font-mono text-lg font-normal">{run.paused ? 'paused' : formatCountdown(left)}</b>
+      </div>
+    </button>
   )
 }

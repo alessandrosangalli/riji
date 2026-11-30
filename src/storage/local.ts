@@ -1,7 +1,8 @@
+import { STORAGE_PREFIX } from '../config'
 import { parseData, type AppData } from '../lib/schema'
 
-const DATA_KEY = 'tarefas.data.v1'
-const MODE_KEY = 'tarefas.mode'
+const DATA_KEY = `${STORAGE_PREFIX}.data.v1`
+const MODE_KEY = `${STORAGE_PREFIX}.mode`
 
 export type Mode = 'local' | 'google'
 

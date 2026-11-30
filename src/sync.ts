@@ -2,6 +2,7 @@
  * Persistence. Data is always cached in localStorage; in Google mode it is also
  * mirrored to one JSON file in the user's Drive (last write wins, by `updatedAt`).
  */
+import { DRIVE_FILE_NAME } from './config'
 import { driveConfigured } from './env'
 import { sampleData } from './lib/seed'
 import { emptyData, type AppData } from './lib/schema'
@@ -144,7 +145,7 @@ export const exportJson = (data: AppData) => {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
-  a.download = 'Tarefas.json'
+  a.download = DRIVE_FILE_NAME
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
