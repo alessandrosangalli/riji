@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { armAlarm, disarmAlarm, setAlarmHandlers } from './lib/alarm'
 import { dayKey, todayKey } from './lib/date'
 import { remainingMs, ruleFor } from './lib/schedule'
 import { emptyData, type AppData, type Task } from './lib/schema'
@@ -63,6 +64,7 @@ export const actions = {
       const exists = d.tasks.some((t) => t.id === task.id)
       const tasks = exists ? d.tasks.map((t) => (t.id === task.id ? task : t)) : [...d.tasks, task]
       const run = d.run?.taskId === task.id && task.mode !== 'timer' ? null : d.run
+      if (d.run && !run) disarmAlarm()
       return { ...d, tasks, run }
     }),
 
@@ -70,7 +72,10 @@ export const actions = {
     const before = get().data
     const task = before.tasks.find((t) => t.id === id)
     mutate((d) => ({ ...d, tasks: d.tasks.filter((t) => t.id !== id), run: d.run?.taskId === id ? null : d.run }))
-    if (before.run?.taskId === id) set({ focusOpen: false })
+    if (before.run?.taskId === id) {
+      disarmAlarm()
+      set({ focusOpen: false })
+    }
     showToast(`“${task?.title ?? 'Task'}” deleted`, () =>
       mutate((d) => ({ ...d, tasks: before.tasks, run: before.run })),
     )
@@ -92,17 +97,32 @@ export const actions = {
     if (data.run && data.run.taskId !== taskId) showToast('Previous timer cancelled')
     const total = rule.min * 60_000
     mutate((d) => ({ ...d, run: { taskId, date: key, total, end: Date.now() + total, paused: false, left: total } }))
+    armAlarm(total, task.title)
     set({ focusOpen: true, finished: null })
   },
 
-  togglePause: () =>
+  togglePause: () => {
     mutate((d) => {
       if (!d.run) return d
       const now = Date.now()
       return d.run.paused
         ? { ...d, run: { ...d.run, paused: false, end: now + d.run.left } }
         : { ...d, run: { ...d.run, paused: true, left: d.run.end - now } }
-    }),
+    })
+    rearm()
+  },
+
+  /** Adds (or with a negative value removes) minutes from the running timer. */
+  adjustTimer: (minutes: number) => {
+    const run = get().data.run
+    if (!run) return
+    const now = Date.now()
+    const left = remainingMs(run, now) + minutes * 60_000
+    if (left < 1000) return
+    const total = Math.max(left, run.total + minutes * 60_000, 60_000)
+    mutate((d) => ({ ...d, run: run.paused ? { ...run, total, left } : { ...run, total, end: now + left } }))
+    rearm()
+  },
 
   /** Marks the running task done. `auto` means the countdown reached zero. */
   finishTimer: () => {
@@ -110,6 +130,8 @@ export const actions = {
     const run = data.run
     if (!run) return
     const title = data.tasks.find((t) => t.id === run.taskId)?.title ?? ''
+    // when the countdown ran out, the alarm track is ringing the chime: let it play
+    if (remainingMs(run, Date.now()) > 0) disarmAlarm()
     mutate((d) => ({
       ...d,
       run: null,
@@ -119,6 +141,7 @@ export const actions = {
   },
 
   cancelTimer: () => {
+    disarmAlarm()
     mutate((d) => ({ ...d, run: null }))
     set({ focusOpen: false })
     showToast('Timer cancelled')
@@ -129,3 +152,27 @@ export const actions = {
 
 /** Whether the running timer has reached zero at `now`. */
 export const timerExpired = (data: AppData, now: number) => !!data.run && !data.run.paused && remainingMs(data.run, now) <= 0
+
+/** Points the alarm track at the current state of the timer. Call from a tap handler. */
+const rearm = () => {
+  const { data } = get()
+  const run = data.run
+  if (!run || run.paused) return disarmAlarm()
+  armAlarm(remainingMs(run, Date.now()), data.tasks.find((t) => t.id === run.taskId)?.title ?? '')
+}
+
+setAlarmHandlers({
+  // the chime finished playing; the watcher may already have marked the task done
+  onEnded: () => {
+    if (timerExpired(get().data, Date.now())) actions.finishTimer()
+    disarmAlarm()
+  },
+  onPause: () => {
+    const run = get().data.run
+    if (run && !run.paused) actions.togglePause()
+  },
+  onPlay: () => {
+    const run = get().data.run
+    if (run?.paused) actions.togglePause()
+  },
+})

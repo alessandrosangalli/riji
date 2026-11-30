@@ -5,7 +5,7 @@
 A quiet daily notebook for tasks, with a focus timer. An installable web app (PWA) that works on your phone with no server:
 your data stays on the device, or in a single JSON file in the Google Drive of whoever signs in.
 
-- **Timer tasks**: ▶ starts a countdown; when it ends it chimes, vibrates and checks the task off.
+- **Timer tasks**: ▶ starts a countdown you can stretch or trim (−5, −1, +1, +5 min); when it ends it chimes and checks the task off, even with the screen locked.
 - **Checkbox tasks**: tick and untick.
 - **Different times on different days**: one task can have its own time and duration per weekday.
 - **One-off tasks** on a single date.
@@ -43,6 +43,13 @@ No API key or client secret is needed.
 
 `.github/workflows/deploy.yml` tests, builds and publishes on every push to `main`.
 In the repository, set *Settings → Pages → Source* to **GitHub Actions**.
+
+## How the chime rings with the screen locked
+
+Phones freeze a page's JavaScript when locked but keep media playing. When a timer starts, the app plays one
+MP3 built in memory: silence for exactly the time left, then the chime (`src/lib/alarm.ts`). The phone's
+media player rings it on time, and the lock screen shows the task with play/pause. The sounds come from
+`scripts/gen-sounds.py`. Starting a timer takes over the phone's audio, so music from another app pauses.
 
 ## How data is stored
 

@@ -3,6 +3,7 @@
  * mirrored to one JSON file in the user's Drive (last write wins, by `updatedAt`).
  */
 import { DRIVE_FILE_NAME } from './config'
+import { disarmAlarm } from './lib/alarm'
 import { driveConfigured } from './env'
 import { sampleData } from './lib/seed'
 import { emptyData, type AppData } from './lib/schema'
@@ -62,6 +63,7 @@ const reconcile = async () => {
     const local = useStore.getState().data
     if (remote && remote.updatedAt >= local.updatedAt) {
       syncedAt = remote.updatedAt
+      if (!remote.run) disarmAlarm()
       useStore.setState({ data: remote })
       saveLocalData(remote)
       setSync('saved')

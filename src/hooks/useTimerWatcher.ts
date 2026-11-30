@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { alarmArmed } from '../lib/alarm'
 import { beep, keepScreenOn, vibrate } from '../lib/feedback'
 import { actions, timerExpired, useStore } from '../store'
 
@@ -14,8 +15,9 @@ export const useTimerWatcher = () => {
     if (!run.paused) void keepScreenOn(true)
     const check = () => {
       if (timerExpired(useStore.getState().data, Date.now())) {
+        const ringing = alarmArmed() // the alarm track rings the chime itself
         actions.finishTimer()
-        beep()
+        if (!ringing) beep()
         vibrate()
       }
     }

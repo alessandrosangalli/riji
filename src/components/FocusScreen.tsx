@@ -46,6 +46,22 @@ export const FocusScreen = () => {
           <span>{isDone ? 'checked off' : `${Math.round(run.total / 60_000)} min`}</span>
           {!isDone && <span>{Math.round(elapsed * 100)}%</span>}
         </p>
+
+        {!isDone && (
+          <div className="mt-8 grid grid-cols-4 border border-rule" role="group" aria-label="Adjust time">
+            {[-5, -1, 1, 5].map((m) => (
+              <button
+                key={m}
+                disabled={m < 0 && left <= -m * 60_000}
+                aria-label={`${m > 0 ? 'Add' : 'Remove'} ${Math.abs(m)} min`}
+                onClick={() => actions.adjustTimer(m)}
+                className="tabular h-12 border-r border-rule font-mono text-[15px] last:border-r-0 hover:bg-wash active:bg-ink active:text-paper disabled:text-mute/40 disabled:hover:bg-transparent"
+              >
+                {m > 0 ? `+${m}` : `−${-m}`}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mx-auto w-full max-w-[460px]">
@@ -64,7 +80,7 @@ export const FocusScreen = () => {
         </div>
         {!isDone && (
           <div className="mt-3 flex items-center justify-between text-[13px] text-mute">
-            <span>Keep this screen open to hear the chime.</span>
+            <span>Chimes at the end, even with the screen locked.</span>
             <button className="py-2 pl-3 underline underline-offset-4 hover:text-ink" onClick={actions.cancelTimer}>
               Cancel
             </button>
