@@ -1,6 +1,6 @@
-# Notebook
+# Riji
 
-> Working name — the final name is still being decided. It lives in `src/config.ts`, `package.json`, `index.html` and the PWA manifest in `vite.config.ts`.
+*Riji* (日记, rìjì) is Chinese for diary — literally "the day's record".
 
 A quiet daily notebook for tasks, with a focus timer. An installable web app (PWA) that works on your phone with no server:
 your data stays on the device, or in a single JSON file in the Google Drive of whoever signs in.
@@ -47,6 +47,6 @@ In the repository, set *Settings → Pages → Source* to **GitHub Actions**.
 ## How data is stored
 
 - Always in `localStorage`, so it works offline.
-- In Google mode, also in `Notebook.json` in your Drive, about a second after each change.
+- In Google mode, also in `Riji.json` in your Drive, about a second after each change.
   When the app opens or comes back to the foreground, the most recent version (by `updatedAt`) wins.
 - Google access tokens last an hour; when one expires, **Reconnect** appears next to the date.

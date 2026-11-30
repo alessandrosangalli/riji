@@ -16,8 +16,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Notebook',
-        short_name: 'Notebook',
+        name: 'Riji',
+        short_name: 'Riji',
         description: 'A quiet daily notebook for tasks, with a focus timer.',
         lang: 'en',
         display: 'standalone',
