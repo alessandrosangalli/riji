@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Riji</string>
+    <string name="title_activity_main">Riji</string>
+    <string name="package_name">io.github.alessandrosangalli.riji</string>
+    <string name="custom_url_scheme">io.github.alessandrosangalli.riji</string>
+</resources>

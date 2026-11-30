@@ -75,7 +75,7 @@ export const SettingsSheet = () => {
             Save to Google Drive
           </Row>
         )}
-        <Row onClick={() => exportJson(useStore.getState().data)} hint=".json">
+        <Row onClick={() => void exportJson(useStore.getState().data).catch(() => {})} hint=".json">
           Export data
         </Row>
         <Row onClick={() => fileInput.current?.click()} hint="replaces current">

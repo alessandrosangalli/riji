@@ -4,6 +4,7 @@ Generates the two audio assets behind the end-of-timer chime (needs numpy and ff
 
   src/assets/chime.mp3          three short, clean tones (~1.1 s)
   src/assets/silence-frame.mp3  ONE self-contained MP3 frame of silence (24 ms)
+  android/app/src/main/res/raw/chime.wav   the same chime, for Android notification channels
 
 At runtime the app repeats the silent frame to fill the time left and appends the chime,
 so the phone's media player rings the bell exactly when the timer ends, even with the
@@ -70,6 +71,9 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / 'chime.wav'
         write_wav(wav, chime())
+        raw = Path('android/app/src/main/res/raw')
+        raw.mkdir(parents=True, exist_ok=True)
+        write_wav(raw / 'chime.wav', chime())
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(wav), *MP3, '-b:a', '32k', str(OUT / 'chime.mp3')], check=True)
 
         silent = Path(tmp) / 'silence.mp3'

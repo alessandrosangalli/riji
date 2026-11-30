@@ -7,6 +7,7 @@
 import { DRIVE_FILE_NAME, STORAGE_PREFIX } from '../config'
 import { GOOGLE_CLIENT_ID } from '../env'
 import { parseData, type AppData } from '../lib/schema'
+import { isNative } from '../platform'
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const FILE_NAME = DRIVE_FILE_NAME
@@ -69,6 +70,7 @@ const loadGis = () =>
  * `prompt: ''` skips the account chooser when the user already granted access.
  */
 export const signIn = async (prompt: '' | 'select_account' = ''): Promise<void> => {
+  if (isNative) return nativeSignIn(true)
   await loadGis()
   await new Promise<void>((resolve, reject) => {
     const client = window.google.accounts.oauth2.initTokenClient({
@@ -76,8 +78,7 @@ export const signIn = async (prompt: '' | 'select_account' = ''): Promise<void> 
       scope: SCOPE,
       callback: (resp) => {
         if (resp.error || !resp.access_token) return reject(new Error(resp.error ?? 'Sign-in cancelled'))
-        token = { value: resp.access_token, exp: Date.now() + (Number(resp.expires_in) || 3600) * 1000 }
-        remember(TOKEN_KEY, JSON.stringify(token))
+        setToken(resp.access_token, Number(resp.expires_in) || 3600)
         resolve()
       },
       error_callback: (err) => reject(new Error(err.message ?? err.type ?? 'Sign-in cancelled')),
@@ -86,8 +87,42 @@ export const signIn = async (prompt: '' | 'select_account' = ''): Promise<void> 
   })
 }
 
+const setToken = (value: string, seconds: number) => {
+  token = { value, exp: Date.now() + seconds * 1000 }
+  remember(TOKEN_KEY, JSON.stringify(token))
+}
+
+/**
+ * Android: native Google sign-in (Credential Manager + AuthorizationClient). The web popup
+ * flow is not allowed inside apps. `interactive: false` reuses the account already granted,
+ * so an expired token is renewed without the user doing anything.
+ */
+let nativeReady: Promise<void> | null = null
+const nativeSignIn = async (interactive: boolean) => {
+  const { SocialLogin } = await import('@capgo/capacitor-social-login')
+  nativeReady ??= SocialLogin.initialize({ google: { webClientId: GOOGLE_CLIENT_ID } })
+  await nativeReady
+  const res = await SocialLogin.login({
+    provider: 'google',
+    options: interactive
+      ? { scopes: [SCOPE] }
+      : { scopes: [SCOPE], style: 'bottom', filterByAuthorizedAccounts: true, autoSelectEnabled: true },
+  })
+  const access = 'accessToken' in res.result ? res.result.accessToken?.token : undefined
+  if (!access) throw new Error('Google did not return an access token')
+  setToken(access, 55 * 60) // Google tokens last an hour
+}
+
+/** Renews the token without UI where the platform allows it (the Android app). */
+export const silentSignIn = async () => {
+  if (!isNative) throw new AuthError()
+  await nativeSignIn(false)
+}
+
 export const signOut = () => {
-  if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token.value, () => {})
+  if (isNative)
+    void import('@capgo/capacitor-social-login').then(({ SocialLogin }) => SocialLogin.logout({ provider: 'google' })).catch(() => {})
+  else if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token.value, () => {})
   token = null
   fileId = null
   remember(TOKEN_KEY, null)

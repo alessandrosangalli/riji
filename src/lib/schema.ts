@@ -23,6 +23,8 @@ export const Task = z.object({
   title: z.string().min(1).max(120),
   mode: z.enum(['timer', 'check']),
   rules: z.array(Rule).min(1),
+  /** minutes before the task to remind (Android app). null = off; missing = on time */
+  remind: z.number().int().min(0).max(1440).nullable().optional(),
 })
 
 export const Run = z.object({

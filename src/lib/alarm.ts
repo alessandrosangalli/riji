@@ -9,9 +9,13 @@
  * plus the chime (see scripts/gen-sounds.py). About 1 KB per second of timer.
  *
  * `play()` needs a user gesture, so arm/disarm are called synchronously from tap handlers.
+ *
+ * In the Android app none of this is needed: the end is a scheduled system notification.
  */
 import chimeUrl from '../assets/chime.mp3?inline'
 import silenceUrl from '../assets/silence-frame.mp3?inline'
+import { cancelTimerEnd, scheduleTimerEnd } from '../native/notifications'
+import { isNative } from '../platform'
 
 const FRAME_MS = 24
 /** Beyond this the file would get large; such timers fall back to the in-page beep. */
@@ -82,6 +86,11 @@ const setMediaSession = (title: string | null) => {
 
 /** Starts (or restarts) the silent track so the chime lands `ms` from now. */
 export const armAlarm = (ms: number, title: string) => {
+  if (isNative) {
+    armed = true
+    void scheduleTimerEnd(ms, title).catch(() => (armed = false))
+    return
+  }
   if (ms > MAX_MS) return disarmAlarm()
   try {
     const audio = element()
@@ -104,6 +113,7 @@ export const armAlarm = (ms: number, title: string) => {
 /** Stops the track (pause, cancel, manual finish). */
 export const disarmAlarm = () => {
   armed = false
+  if (isNative) return void cancelTimerEnd()
   setMediaSession(null)
   if (!el) return
   stopping = true
@@ -116,4 +126,4 @@ export const disarmAlarm = () => {
 }
 
 /** True while the track is playing towards the chime, so the page should not beep on its own. */
-export const alarmArmed = () => armed && !!el && !el.paused
+export const alarmArmed = () => (isNative ? armed : armed && !!el && !el.paused)

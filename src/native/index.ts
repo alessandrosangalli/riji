@@ -1,0 +1,32 @@
+/** Android-only wiring: notifications, reminders kept in step with the tasks, back button. */
+import { App } from '@capacitor/app'
+import { actions, useStore } from '../store'
+import { setupNotifications, syncReminders } from './notifications'
+
+export const startNative = async () => {
+  // Back closes whatever is on top before leaving the app.
+  void App.addListener('backButton', () => {
+    const s = useStore.getState()
+    if (s.editing) actions.closeEditor()
+    else if (s.settingsOpen) actions.openSettings(false)
+    else if (s.focusOpen) actions.openFocus(false)
+    else void App.minimizeApp()
+  })
+
+  try {
+    await setupNotifications()
+  } catch (err) {
+    console.error('notifications unavailable', err)
+    return
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const resync = () => {
+    clearTimeout(timer)
+    timer = setTimeout(() => void syncReminders(useStore.getState().data.tasks).catch(console.error), 400)
+  }
+  useStore.subscribe((s, prev) => {
+    if (s.data.tasks !== prev.data.tasks || s.mode !== prev.mode) resync()
+  })
+  resync()
+}

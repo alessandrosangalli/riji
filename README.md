@@ -10,9 +10,32 @@ your data stays on the device, or in a single JSON file in the Google Drive of w
 - **Different times on different days**: one task can have its own time and duration per weekday.
 - **One-off tasks** on a single date.
 
+## Android app
+
+**Download:** <https://github.com/alessandrosangalli/riji/releases/latest/download/riji.apk>
+
+The same code wrapped with Capacitor. On top of the web app it has:
+
+- **Reminders**: each task can notify on time, or 1, 5, 15 or 60 minutes before. They are scheduled on the phone,
+  so they fire with the app closed, the screen locked, after a reboot and offline.
+- **Timer end** as a real notification with the chime.
+- **Google sign-in** that renews itself (no "Reconnect").
+
+`.github/workflows/android.yml` builds a signed APK on every push to `main` and publishes it as a GitHub Release.
+Install it once (allow "install unknown apps" for your browser); later versions install over it.
+
+For Google sign-in inside the app, the Google Cloud project also needs an **Android** OAuth client with
+package name `io.github.alessandrosangalli.riji` and the SHA-1 of the signing key:
+`39:D7:BB:F8:4D:46:F3:24:A5:48:7F:41:6C:30:76:A8:E5:67:30:63`.
+
+The signing key is `android/riji-release.jks`, committed on purpose so CI can sign updates with the same key.
+Fine for a personal sideloaded app; move it to CI secrets before distributing the APK more widely.
+
+Local build: `npm run build && npx cap sync android && cd android && ./gradlew assembleRelease` (JDK 21, Android SDK 36).
+
 ## Stack
 
-Vite 8 · React 19 · TypeScript 6 · Tailwind CSS 4 · Zustand 5 · Zod 4 · vite-plugin-pwa · Vitest.
+Vite 8 · React 19 · TypeScript 6 · Tailwind CSS 4 · Zustand 5 · Zod 4 · vite-plugin-pwa · Vitest · Capacitor 8 (Android).
 Google sign-in through Google Identity Services and Drive REST via `fetch`, with the `drive.file` scope (the app only sees files it created).
 
 ## Develop

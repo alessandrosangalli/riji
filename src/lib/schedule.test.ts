@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatCountdown } from './date'
 import { instancesFor, progressFor, remainingMs, ruleFor } from './schedule'
+import { remindersFor } from './reminders'
 import { parseData, type Task } from './schema'
 import { sampleData } from './seed'
 
@@ -68,5 +69,33 @@ describe('schema', () => {
   it('accepts the sample data and rejects junk', () => {
     expect(parseData(sampleData())).not.toBeNull()
     expect(parseData({ v: 2 })).toBeNull()
+  })
+})
+
+describe('remindersFor', () => {
+  const task = (remind: number | null | undefined, rules: Task['rules']): Task => ({ id: 't', title: 'T', mode: 'timer', rules, remind })
+
+  it('reminds on time by default, once per weekday', () => {
+    const r = remindersFor([task(undefined, [{ days: [1, 3], time: '18:15', min: 30 }])])
+    expect(r.map((x) => x.weekly)).toEqual([
+      { weekday: 2, hour: 18, minute: 15 },
+      { weekday: 4, hour: 18, minute: 15 },
+    ])
+    expect(r[0]?.body).toBe('Now · 18:15')
+  })
+
+  it('moves back by the lead time, across midnight and the week', () => {
+    const r = remindersFor([task(60, [{ days: [0], time: '00:30', min: 30 }])])
+    expect(r[0]?.weekly).toEqual({ weekday: 7, hour: 23, minute: 30 }) // Saturday 23:30
+    expect(r[0]?.body).toBe('In 1 hour · 00:30')
+  })
+
+  it('skips untimed slots, disabled reminders and past one-off dates', () => {
+    const now = new Date('2026-11-30T12:00')
+    expect(remindersFor([task(5, [{ days: [1], time: '', min: 30 }])], now)).toEqual([])
+    expect(remindersFor([task(null, [{ days: [1], time: '08:00', min: 30 }])], now)).toEqual([])
+    expect(remindersFor([task(5, [{ date: '2026-11-29', time: '08:00', min: 30 }])], now)).toEqual([])
+    const future = remindersFor([task(5, [{ date: '2026-12-01', time: '08:00', min: 30 }])], now)
+    expect(future[0]?.at).toEqual(new Date('2026-12-01T07:55'))
   })
 })

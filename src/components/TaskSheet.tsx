@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { DOW, WEEK_ORDER, parseDayKey } from '../lib/date'
+import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
 import { isDateRule, type Task } from '../lib/schema'
+import { isNative } from '../platform'
 import { actions, useStore } from '../store'
 import { Sheet } from './Sheet'
 
@@ -12,6 +14,7 @@ type Draft = {
   once: boolean
   slots: Slot[]
   one: { date: string; time: string; min: string }
+  remind: number | null
 }
 
 const newId = () => crypto.randomUUID().slice(0, 8)
@@ -26,6 +29,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       once: false,
       slots: [{ days: [dow], time: '', min: '30' }],
       one: { date: dayKey, time: '', min: '30' },
+      remind: 0,
     }
   const first = task.rules[0]!
   const once = isDateRule(first)
@@ -38,6 +42,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       ? [{ days: [dow], time: first.time, min: String(first.min) }]
       : task.rules.flatMap((r) => (isDateRule(r) ? [] : [{ days: [...r.days], time: r.time, min: String(r.min) }])),
     one: once ? { date: first.date, time: first.time, min: String(first.min) } : { date: dayKey, time: '', min: '30' },
+    remind: remindOf(task),
   }
 }
 
@@ -102,7 +107,7 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
       rules = d.slots.filter((s) => s.days.length).map((s) => ({ days: [...s.days].sort(), time: s.time, min: minutes(s.min) }))
       if (!rules.length) return setError('Pick at least one day.')
     }
-    actions.saveTask({ id: d.id ?? newId(), title, mode: d.mode, rules })
+    actions.saveTask({ id: d.id ?? newId(), title, mode: d.mode, rules, remind: d.remind })
     actions.closeEditor()
   }
 
@@ -201,6 +206,29 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
             </button>
           )}
         </div>
+
+        {isNative && (
+          <div className="mt-6">
+            <p className="mb-2 font-mono text-[11px] text-mute">Remind me</p>
+            <div className="grid grid-cols-3 gap-px border border-rule bg-rule sm:grid-cols-6">
+              {REMIND_OPTIONS.map(([m, label]) => (
+                <button
+                  key={String(m)}
+                  type="button"
+                  aria-pressed={d.remind === m}
+                  onClick={() => patch({ remind: m })}
+                  className={`h-10 font-mono text-[12px] ${d.remind === m ? 'bg-ink text-paper' : 'bg-paper text-mute hover:text-ink'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[13px] text-mute">
+              {d.remind === null ? 'No notification.' : d.remind === 0 ? 'A notification at the set time.' : `A notification ${REMIND_OPTIONS.find(([m]) => m === d.remind)?.[1]} before.`}
+              {' '}Tasks without a time never remind.
+            </p>
+          </div>
+        )}
 
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
 

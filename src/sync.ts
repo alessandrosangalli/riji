@@ -7,6 +7,7 @@ import { disarmAlarm } from './lib/alarm'
 import { driveConfigured } from './env'
 import { sampleData } from './lib/seed'
 import { emptyData, type AppData } from './lib/schema'
+import { isNative } from './platform'
 import { useStore } from './store'
 import * as drive from './storage/drive'
 import { clearLocalData, saveLocalData, saveMode, type Mode } from './storage/local'
@@ -29,6 +30,16 @@ const failed = (err: unknown) => {
   }
 }
 
+/** A usable Google token: in the Android app an expired one is renewed silently. */
+const ensureToken = async () => {
+  if (drive.hasValidToken()) return
+  try {
+    await drive.silentSignIn()
+  } catch {
+    throw new drive.AuthError()
+  }
+}
+
 const pushNow = async () => {
   clearTimeout(pushTimer)
   const { mode, data } = useStore.getState()
@@ -37,6 +48,7 @@ const pushNow = async () => {
   busy = true
   setSync('syncing')
   try {
+    await ensureToken()
     await drive.push(data)
     syncedAt = data.updatedAt
     setSync(useStore.getState().data.updatedAt === syncedAt ? 'saved' : 'syncing')
@@ -59,6 +71,7 @@ const reconcile = async () => {
   busy = true
   setSync('syncing')
   try {
+    await ensureToken()
     const remote = await drive.pull()
     const local = useStore.getState().data
     if (remote && remote.updatedAt >= local.updatedAt) {
@@ -89,14 +102,14 @@ export const startSync = () => {
 
   const { mode } = useStore.getState()
   if (mode === 'google') {
-    if (drive.hasValidToken()) void reconcile()
+    if (drive.hasValidToken() || isNative) void reconcile()
     else setSync('needs-auth')
   }
 
   const refresh = () => {
     const s = useStore.getState()
     if (s.mode !== 'google') return
-    if (!drive.hasValidToken()) return setSync('needs-auth')
+    if (!drive.hasValidToken() && !isNative) return setSync('needs-auth')
     if (s.data.updatedAt !== syncedAt && syncedAt !== -1) void pushNow()
     else void reconcile()
   }
@@ -143,7 +156,20 @@ export const resetDevice = () => {
   useStore.setState({ mode: null, data: emptyData(), sync: 'off', settingsOpen: false })
 }
 
-export const exportJson = (data: AppData) => {
+export const exportJson = async (data: AppData) => {
+  if (isNative) {
+    // a download link does nothing inside the app: write a file and open the share sheet
+    const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem')
+    const { Share } = await import('@capacitor/share')
+    const { uri } = await Filesystem.writeFile({
+      path: DRIVE_FILE_NAME,
+      data: JSON.stringify(data, null, 2),
+      directory: Directory.Cache,
+      encoding: Encoding.UTF8,
+    })
+    await Share.share({ title: DRIVE_FILE_NAME, files: [uri] })
+    return
+  }
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
