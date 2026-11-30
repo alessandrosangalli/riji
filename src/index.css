@@ -1,0 +1,70 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/manrope';
+
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #121212);
+  --ink: light-dark(#151515, #f1f1f1);
+  --mute: light-dark(#8b8b8b, #8a8a8a);
+  --line: light-dark(#ececec, #242424);
+  --soft: light-dark(#f4f4f3, #1c1c1c);
+  --acc: light-dark(#e6a812, #f0b82e);
+  --danger: light-dark(#c8371d, #ff7a62);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-acc: var(--acc);
+  --color-on-acc: #1c1500;
+  --color-danger: var(--danger);
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Manrope Variable', system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overflow-x: clip;
+  }
+  button {
+    cursor: pointer;
+  }
+  input[type='time'],
+  input[type='date'] {
+    min-height: 44px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.4;
+  }
+}
+@utility animate-sheet {
+  animation: sheet-up 0.22s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

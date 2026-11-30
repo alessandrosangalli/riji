@@ -1,0 +1,38 @@
+import { DayView } from './components/DayView'
+import { FocusScreen } from './components/FocusScreen'
+import { PlusIcon } from './components/icons'
+import { RunningBar } from './components/RunningBar'
+import { SettingsSheet } from './components/SettingsSheet'
+import { TaskSheet } from './components/TaskSheet'
+import { Toast } from './components/Toast'
+import { Welcome } from './components/Welcome'
+import { useTimerWatcher } from './hooks/useTimerWatcher'
+import { actions, useStore } from './store'
+
+export const App = () => {
+  const mode = useStore((s) => s.mode)
+  const barVisible = useStore((s) => !!s.data.run && !s.focusOpen)
+  useTimerWatcher()
+
+  if (!mode) return <Welcome />
+
+  return (
+    <>
+      <DayView />
+      <button
+        aria-label="Nova tarefa"
+        onClick={() => actions.openEditor('new')}
+        className={`fixed right-[max(16px,calc(50vw-264px))] z-[5] grid size-14 place-items-center rounded-full bg-ink text-bg shadow-lg transition-[bottom,transform] active:scale-90 ${
+          barVisible ? 'bottom-[calc(96px+env(safe-area-inset-bottom))]' : 'bottom-[calc(22px+env(safe-area-inset-bottom))]'
+        }`}
+      >
+        <PlusIcon className="size-6" />
+      </button>
+      <RunningBar />
+      <FocusScreen />
+      <TaskSheet />
+      <SettingsSheet />
+      <Toast />
+    </>
+  )
+}
