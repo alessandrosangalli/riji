@@ -2,7 +2,7 @@
 """
 Generates the two audio assets behind the end-of-timer chime (needs numpy and ffmpeg):
 
-  src/assets/chime.mp3          a soft three-strike bell, repeated three times (~7 s)
+  src/assets/chime.mp3          three short, clean tones (~1.1 s)
   src/assets/silence-frame.mp3  ONE self-contained MP3 frame of silence (24 ms)
 
 At runtime the app repeats the silent frame to fill the time left and appends the chime,
@@ -24,23 +24,21 @@ OUT = Path('src/assets')
 MP3 = ['-ar', str(RATE), '-ac', '1', '-c:a', 'libmp3lame', '-reservoir', '0', '-write_xing', '0', '-id3v2_version', '0']
 
 
-def bell(freq: float, length: float) -> np.ndarray:
+def tone(freq: float, length: float) -> np.ndarray:
+    """A short, clean struck tone: a sine with a quiet octave and a fast decay."""
     t = np.arange(int(RATE * length)) / RATE
-    partials = [(1.0, 1.0, 1.6), (2.0, 0.45, 0.9), (3.01, 0.22, 0.6), (4.2, 0.12, 0.4)]
-    tone = sum(a * np.exp(-t / d) * np.sin(2 * np.pi * freq * r * t) for r, a, d in partials)
-    attack = np.minimum(1, t / 0.004)
-    return tone * attack
+    body = np.sin(2 * np.pi * freq * t) + 0.18 * np.sin(2 * np.pi * freq * 2 * t)
+    return body * np.minimum(1, t / 0.003) * np.exp(-t / 0.11)
 
 
 def chime() -> np.ndarray:
-    out = np.zeros(int(RATE * 7.2))
-    strikes = [(0.0, 880.0), (0.32, 880.0), (0.64, 1174.66)]
-    for block in (0.0, 2.4, 4.8):
-        for offset, f in strikes:
-            s = bell(f, 2.2)
-            i = int(RATE * (block + offset))
-            out[i : i + len(s)] += s[: len(out) - i]
-    return out / np.abs(out).max() * 0.85
+    """Three identical short tones, 0.3 s apart (~1.1 s in total)."""
+    out = np.zeros(int(RATE * 1.15))
+    for offset in (0.0, 0.3, 0.6):
+        s = tone(1046.5, 0.5)
+        i = int(RATE * offset)
+        out[i : i + len(s)] += s[: len(out) - i]
+    return out / np.abs(out).max() * 0.8
 
 
 def write_wav(path: Path, samples: np.ndarray) -> None:

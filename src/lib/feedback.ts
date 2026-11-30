@@ -17,17 +17,18 @@ export const beep = () => {
   if (!ctx) return
   try {
     const t0 = ctx.currentTime
-    ;[0, 0.4, 0.8, 1.4, 1.8, 2.2].forEach((offset, i) => {
+    // same three tones as src/assets/chime.mp3
+    ;[0, 0.3, 0.6].forEach((offset) => {
       const gain = ctx!.createGain()
       const osc = ctx!.createOscillator()
       osc.type = 'sine'
-      osc.frequency.value = i % 3 === 2 ? 1175 : 880
+      osc.frequency.value = 1046.5
       gain.gain.setValueAtTime(0, t0 + offset)
-      gain.gain.linearRampToValueAtTime(0.35, t0 + offset + 0.02)
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + offset + 0.32)
+      gain.gain.linearRampToValueAtTime(0.35, t0 + offset + 0.003)
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + offset + 0.45)
       osc.connect(gain).connect(ctx!.destination)
       osc.start(t0 + offset)
-      osc.stop(t0 + offset + 0.34)
+      osc.stop(t0 + offset + 0.47)
     })
   } catch {
     /* ignore */
