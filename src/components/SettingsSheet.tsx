@@ -97,31 +97,34 @@ export const SettingsSheet = () => {
 /** Days and tasks set aside from today on, each with a way back. Hidden from the day pages. */
 const SkippedList = () => {
   const data = useStore((s) => s.data)
-  const items = skippedFrom(data, todayKey())
+  const today = todayKey()
+  const items = skippedFrom(data, today)
   if (!items.length) return null
+  const labelFor = (k: string) => {
+    if (k === today) return 'Today'
+    const d = parseDayKey(k)
+    return `${DOW[d.getDay()]} ${formatMonthDay(d)}`
+  }
   return (
     <section className="mb-6">
       <p className="mb-2 font-mono text-[11px] text-mute">Skipped</p>
       <ul className="border-t border-rule">
-        {items.map(({ key, task }) => {
-          const date = parseDayKey(key)
-          return (
-            <li key={`${key}-${task?.id ?? '*'}`} className="flex min-h-14 items-center justify-between gap-3 border-b border-rule">
-              <div className="flex min-w-0 flex-col py-2">
-                <span className="text-[16px] [overflow-wrap:anywhere]">{task ? task.title : 'Whole day'}</span>
-                <span className="font-mono text-[12px] text-mute">
-                  {key === todayKey() ? 'Today' : `${DOW[date.getDay()]} ${formatMonthDay(date)}`}
-                </span>
-              </div>
-              <button
-                className="h-10 shrink-0 px-1 font-mono text-[12px] text-mute underline underline-offset-4 hover:text-ink"
-                onClick={() => (task ? actions.unskipTask(task.id, key) : actions.unskipDay(key))}
-              >
-                Restore
-              </button>
-            </li>
-          )
-        })}
+        {items.map(({ key, keys, task }) => (
+          <li key={`${key}-${task?.id ?? '*'}`} className="flex min-h-14 items-center justify-between gap-3 border-b border-rule">
+            <div className="flex min-w-0 flex-col py-2">
+              <span className="text-[16px] [overflow-wrap:anywhere]">{task ? task.title : 'Whole day'}</span>
+              <span className="font-mono text-[12px] text-mute">
+                {keys.length > 1 ? `${labelFor(key)} – ${labelFor(keys.at(-1)!)}` : labelFor(key)}
+              </span>
+            </div>
+            <button
+              className="h-10 shrink-0 px-1 font-mono text-[12px] text-mute underline underline-offset-4 hover:text-ink"
+              onClick={() => (task ? actions.unskipTask(task.id, keys) : actions.unskipDay(key))}
+            >
+              Restore
+            </button>
+          </li>
+        ))}
       </ul>
     </section>
   )

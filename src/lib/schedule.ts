@@ -116,42 +116,57 @@ export const postponedKey = (key: string, delay: Delay) => {
 }
 
 /**
- * Moves the occurrence of a task on `from` to `to`, same time and length. A one-off date
- * is moved; a weekly occurrence is skipped on `from` and added as a one-off on `to`.
- * Other days of the task are untouched.
+ * Moves a task from `from` to `to`, same time and length. A one-off date is moved;
+ * a repeating task is skipped across `[from, to)` and added as a one-off on `to`.
  */
 export const postpone = (data: AppData, taskId: string, from: string, to: string): AppData => {
   const task = data.tasks.find((t) => t.id === taskId)
   const rule = task && ruleFor(task, new Date(`${from}T12:00`))
-  if (!task || !rule || from === to) return data
+  if (!task || !rule || to <= from) return data
   const moved = { date: to, time: rule.time, min: rule.min }
   const rules = [
-    ...task.rules.filter((r) => !(isDateRule(r) && (r.date === from || r.date === to))),
+    ...task.rules.filter((r) => !(isDateRule(r) && r.date >= from && r.date <= to)),
     moved,
   ]
   const updated = { ...task, rules }
   let next: AppData = { ...data, tasks: data.tasks.map((t) => (t.id === taskId ? updated : t)) }
-  // a weekly slot on `from` would bring the task back there without a skip
-  if (ruleFor(updated, new Date(`${from}T12:00`))) next = setSkipped(next, taskId, from, true)
+  // skip `from` and any scheduled days in between so the task stays hidden until `to`
+  for (let d = new Date(`${from}T12:00`), key = from; key < to; d.setDate(d.getDate() + 1), key = dayKey(d)) {
+    if (ruleFor(updated, d) && !isSkipped(next, taskId, key)) next = setSkipped(next, taskId, key, true)
+  }
   if (isSkipped(next, taskId, to)) next = setSkipped(next, taskId, to, false)
   return next
 }
 
-export type SkippedItem = { key: string; task?: Task }
+export type SkippedItem = { key: string; keys: string[]; task?: Task }
+
+const unbroken = (data: AppData, task: Task, after: string, before: string) => {
+  const d = new Date(`${after}T12:00`)
+  for (d.setDate(d.getDate() + 1); dayKey(d) < before; d.setDate(d.getDate() + 1)) {
+    if (ruleFor(task, d) && !isSkipped(data, task.id, dayKey(d))) return false
+  }
+  return true
+}
 
 /**
  * What is set aside from `fromKey` on, by date: whole days (no task) and single tasks.
- * Entries for tasks that are no longer scheduled that day are left out.
+ * Consecutive skipped occurrences of the same task collapse into one entry; entries for
+ * tasks no longer scheduled that day are left out.
  */
-export const skippedFrom = (data: AppData, fromKey: string): SkippedItem[] =>
-  Object.keys(data.skipped ?? {})
-    .filter((key) => key >= fromKey)
-    .sort()
-    .flatMap((key) => {
-      const day = data.skipped![key]!
-      if (day['*']) return [{ key }]
-      const date = new Date(`${key}T12:00`)
-      return instancesFor(data.tasks, date)
-        .filter(({ task }) => day[task.id])
-        .map(({ task }) => ({ key, task }))
-    })
+export const skippedFrom = (data: AppData, fromKey: string): SkippedItem[] => {
+  const out: SkippedItem[] = []
+  for (const key of Object.keys(data.skipped ?? {}).filter((k) => k >= fromKey).sort()) {
+    const day = data.skipped![key]!
+    if (day['*']) {
+      out.push({ key, keys: [key] })
+      continue
+    }
+    for (const { task } of instancesFor(data.tasks, new Date(`${key}T12:00`))) {
+      if (!day[task.id]) continue
+      const prev = [...out].reverse().find((i) => i.task?.id === task.id)
+      if (prev && unbroken(data, task, prev.keys.at(-1)!, key)) prev.keys.push(key)
+      else out.push({ key, keys: [key], task })
+    }
+  }
+  return out
+}

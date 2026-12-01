@@ -203,6 +203,33 @@ describe('postpone', () => {
     const d = postpone({ ...base, tasks: [weekly], skipped: { '2026-12-01': { w: 1 } } }, 'w', '2026-11-30', '2026-12-01')
     expect(isSkipped(d, 'w', '2026-12-01')).toBe(false)
   })
+
+  it('skips every intermediate scheduled day when postponed by several days', () => {
+    const daily: Task = { id: 'd', title: 'Read', mode: 'check', rules: [{ days: [0, 1, 2, 3, 4, 5, 6], time: '21:00', min: 30 }] }
+    const next = postpone({ ...base, tasks: [daily, weekly] }, 'd', '2026-11-30', '2026-12-05')
+    // yesterday untouched, today + Tue..Fri hidden, Saturday and Sunday active
+    expect(isSkipped(next, 'd', '2026-11-29')).toBe(false)
+    for (const k of ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']) {
+      expect(isSkipped(next, 'd', k)).toBe(true)
+    }
+    expect(isSkipped(next, 'd', '2026-12-05')).toBe(false)
+    expect(ruleFor(next.tasks[0]!, day('2026-12-05'))).toMatchObject({ time: '21:00', min: 30 })
+    expect(isSkipped(next, 'd', '2026-12-06')).toBe(false)
+    expect(remindersFor({ ...next, tasks: [next.tasks[0]!] }, new Date('2026-11-30T12:00'))[0]?.at).toEqual(new Date('2026-12-05T21:00'))
+  })
+
+  it('hides an until-done task on intermediate days until the postponed date', () => {
+    const chore: Task = { id: 'ac', title: 'Fix the AC', mode: 'check', untilDone: true, rules: [{ days: [1, 2, 3, 4, 5], time: '09:00', min: 15 }] }
+    const next = postpone({ ...base, tasks: [chore] }, 'ac', '2026-11-30', '2026-12-05') // Monday -> Saturday
+    for (const k of ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']) {
+      expect(isSkipped(next, 'ac', k)).toBe(true)
+      expect(progressFor(next, day(k))).toEqual({ done: 0, total: 0 })
+    }
+    expect(isSkipped(next, 'ac', '2026-12-05')).toBe(false)
+    expect(progressFor(next, day('2026-12-05'))).toEqual({ done: 0, total: 1 })
+    // if still unchecked on Saturday, keeps showing on Monday
+    expect(progressFor(next, day('2026-12-07'))).toEqual({ done: 0, total: 1 })
+  })
 })
 
 describe('skippedFrom', () => {
@@ -215,6 +242,16 @@ describe('skippedFrom', () => {
     expect(skippedFrom(data, '2026-11-30').map((i) => [i.key, i.task?.id])).toEqual([
       ['2026-12-01', undefined],
       ['2026-12-03', 'm'],
+    ])
+  })
+
+  it('collapses unbroken multi-day skips of the same task while keeping separate ones apart', () => {
+    const base = { v: 1 as const, updatedAt: 0, done: {}, run: null, tasks: [music] }
+    let d = postpone(base, 'm', '2026-11-30', '2026-12-05') // skips Mon 11-30, Tue 12-01, Wed 12-02, Thu 12-03, Fri 12-04
+    d = setSkipped(d, 'm', '2026-12-09', true) // separate skip after Mon 12-07 and Tue 12-08
+    expect(skippedFrom(d, '2026-11-30').map((i) => i.keys)).toEqual([
+      ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'],
+      ['2026-12-09'],
     ])
   })
 })

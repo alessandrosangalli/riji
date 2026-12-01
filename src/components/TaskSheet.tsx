@@ -312,7 +312,7 @@ const SkipButton = ({ taskId, day }: { taskId: string; day: string }) => {
   )
 }
 
-/** Pushes the occurrence on the viewed day forward; the task's other days stay as they are. */
+/** Pushes the task forward from the viewed day to the chosen date, hiding days in between. */
 const PostponeRow = ({ taskId, day }: { taskId: string; day: string }) => {
   const available = useStore((s) => {
     const task = s.data.tasks.find((t) => t.id === taskId)

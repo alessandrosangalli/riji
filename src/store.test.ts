@@ -68,3 +68,13 @@ describe('import', () => {
     expect(useStore.getState().data.tasks).toHaveLength(6)
   })
 })
+
+describe('postpone and restore', () => {
+  it('hides intermediate days when postponed and restores a range at once', () => {
+    actions.postponeTask('russian', KEY, '2026-12-05')
+    expect(useStore.getState().data.skipped?.['2026-12-01']?.russian).toBe(1)
+    expect(useStore.getState().data.skipped?.['2026-12-04']?.russian).toBe(1)
+    actions.unskipTask('russian', ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'])
+    expect(useStore.getState().data.skipped?.['2026-12-01']?.russian).toBeUndefined()
+  })
+})

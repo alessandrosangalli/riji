@@ -94,12 +94,13 @@ export const actions = {
     mutate((d) => setSkipped(d, taskId, key, true))
     showToast('Skipped. Restore it in Settings', () => mutate((d) => setSkipped(d, taskId, key, false)))
   },
-  unskipTask: (taskId: string, key: string) => mutate((d) => setSkipped(d, taskId, key, false)),
+  unskipTask: (taskId: string, keys: string | string[]) =>
+    mutate((d) => (Array.isArray(keys) ? keys : [keys]).reduce((acc, k) => setSkipped(acc, taskId, k, false), d)),
 
-  /** Moves one occurrence of a task from day `from` to day `to`; the rest of the task stays. */
+  /** Moves a task from day `from` to day `to`, hiding any occurrences in between. */
   postponeTask: (taskId: string, from: string, to: string) => {
     const before = get().data
-    stopTimerIf((run) => run.taskId === taskId && run.date === from)
+    stopTimerIf((run) => run.taskId === taskId && run.date >= from && run.date < to)
     mutate((d) => postpone(d, taskId, from, to))
     const date = parseDayKey(to)
     showToast(`Moved to ${DOW[date.getDay()]} ${formatMonthDay(date)}`, () =>

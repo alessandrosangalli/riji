@@ -11,7 +11,7 @@ your data stays on the device, or in a single JSON file in the Google Drive of w
 - **One-off tasks** on a single date.
 - **Until done**: shows on its days until checked off once, then disappears.
 - **Skip**: "Skip this day" sets a whole day aside, or skip one task on one day from its editor. Skipped tasks disappear from the day, don't count and don't remind; Settings → Skipped lists them from today on, with Restore.
-- **Postpone**: from a task's editor, push the occurrence on the viewed day by 1, 2, 3 or 5 days or 1 month. Only that occurrence moves; the task's other days stay as they are.
+- **Postpone**: from a task's editor, push a task from the viewed day by 1, 2, 3 or 5 days or 1 month. Scheduled days in between are skipped so it stays out of sight until the new date.
 
 ## Android app
 
