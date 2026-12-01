@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatCountdown } from './date'
-import { instancesFor, isDone, progressFor, remainingMs, ruleFor, setDone } from './schedule'
+import { instancesFor, isDaySkipped, isDone, isSkipped, progressFor, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './schedule'
 import { remindersFor } from './reminders'
 import { parseData, type Task } from './schema'
 import { sampleData } from './seed'
@@ -74,29 +74,65 @@ describe('schema', () => {
 
 describe('remindersFor', () => {
   const task = (remind: number | null | undefined, rules: Task['rules']): Task => ({ id: 't', title: 'T', mode: 'timer', rules, remind })
+  const data = (...tasks: Task[]) => ({ ...sampleData(), tasks })
+  const now = new Date('2026-11-30T12:00') // Monday noon
 
-  it('reminds on time by default, once per weekday', () => {
-    const r = remindersFor([task(undefined, [{ days: [1, 3], time: '18:15', min: 30 }])])
-    expect(r.map((x) => x.weekly)).toEqual([
-      { weekday: 2, hour: 18, minute: 15 },
-      { weekday: 4, hour: 18, minute: 15 },
+  it('reminds on time by default, on each scheduled day ahead', () => {
+    const r = remindersFor(data(task(undefined, [{ days: [1, 3], time: '18:15', min: 30 }])), now)
+    expect(r.slice(0, 3).map((x) => x.at)).toEqual([
+      new Date('2026-11-30T18:15'),
+      new Date('2026-12-02T18:15'),
+      new Date('2026-12-07T18:15'),
     ])
+    expect(r).toHaveLength(8) // 4 weeks x 2 days
     expect(r[0]?.body).toBe('Now · 18:15')
   })
 
-  it('moves back by the lead time, across midnight and the week', () => {
-    const r = remindersFor([task(60, [{ days: [0], time: '00:30', min: 30 }])])
-    expect(r[0]?.weekly).toEqual({ weekday: 7, hour: 23, minute: 30 }) // Saturday 23:30
+  it('moves back by the lead time, across midnight', () => {
+    const r = remindersFor(data(task(60, [{ days: [2], time: '00:30', min: 30 }])), now)
+    expect(r[0]?.at).toEqual(new Date('2026-11-30T23:30'))
     expect(r[0]?.body).toBe('In 1 hour · 00:30')
   })
 
-  it('skips untimed slots, disabled reminders and past one-off dates', () => {
-    const now = new Date('2026-11-30T12:00')
-    expect(remindersFor([task(5, [{ days: [1], time: '', min: 30 }])], now)).toEqual([])
-    expect(remindersFor([task(null, [{ days: [1], time: '08:00', min: 30 }])], now)).toEqual([])
-    expect(remindersFor([task(5, [{ date: '2026-11-29', time: '08:00', min: 30 }])], now)).toEqual([])
-    const future = remindersFor([task(5, [{ date: '2026-12-01', time: '08:00', min: 30 }])], now)
-    expect(future[0]?.at).toEqual(new Date('2026-12-01T07:55'))
+  it('skips untimed slots, disabled reminders, past times and one-off dates in the past', () => {
+    expect(remindersFor(data(task(5, [{ days: [1], time: '', min: 30 }])), now)).toEqual([])
+    expect(remindersFor(data(task(null, [{ days: [1], time: '08:00', min: 30 }])), now)).toEqual([])
+    expect(remindersFor(data(task(0, [{ date: '2026-11-30', time: '08:00', min: 30 }])), now)).toEqual([])
+    const future = remindersFor(data(task(5, [{ date: '2026-12-01', time: '08:00', min: 30 }])), now)
+    expect(future.map((r) => r.at)).toEqual([new Date('2026-12-01T07:55')])
+  })
+
+  it('leaves out skipped days, skipped tasks and tasks already done', () => {
+    const t = task(0, [{ days: [1, 2, 3], time: '18:00', min: 30 }])
+    let d = setDaySkipped(data(t), '2026-11-30', true)
+    d = setSkipped(d, 't', '2026-12-01', true)
+    d = setDone(d, 't', '2026-12-02', true)
+    expect(remindersFor(d, now)[0]?.at).toEqual(new Date('2026-12-07T18:00'))
+  })
+})
+
+describe('skipping', () => {
+  const key = '2026-11-30'
+  it('takes skipped tasks out of the day’s progress', () => {
+    const d = setSkipped(sampleData(), 'music', key, true)
+    expect(isSkipped(d, 'music', key)).toBe(true)
+    expect(progressFor(d, day(key))).toEqual({ done: 0, total: 5 })
+  })
+
+  it('skips a whole day and restores single tasks from it', () => {
+    let d = setDaySkipped(sampleData(), key, true)
+    expect(isDaySkipped(d, key)).toBe(true)
+    expect(progressFor(d, day(key))).toEqual({ done: 0, total: 0 })
+    d = setSkipped(d, 'music', key, false)
+    expect(isDaySkipped(d, key)).toBe(false)
+    expect(isSkipped(d, 'music', key)).toBe(false)
+    expect(isSkipped(d, 'russian', key)).toBe(true)
+    expect(isSkipped(sampleData(), 'music', '2026-12-07')).toBe(false)
+  })
+
+  it('cleans up when nothing is skipped any more', () => {
+    const d = setSkipped(setSkipped(sampleData(), 'music', key, true), 'music', key, false)
+    expect(d.skipped?.[key]).toBeUndefined()
   })
 })
 
@@ -111,7 +147,7 @@ describe('until-done tasks', () => {
     expect(isDone(data, 'ac', '2026-12-01')).toBe(true)
     expect(instancesFor(data.tasks, day('2026-12-02'))).toHaveLength(0)
     expect(instancesFor(data.tasks, day('2026-12-08'))).toHaveLength(0)
-    expect(remindersFor(data.tasks)).toEqual([])
+    expect(remindersFor(data, new Date('2026-12-01T08:00'))).toEqual([])
   })
 
   it('comes back when unchecked on the day it was finished', () => {

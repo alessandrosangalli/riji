@@ -6,9 +6,9 @@ import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
 import { CheckIcon, PlayIcon } from './icons'
 
-type Props = { task: Task; rule: Rule; dateKey: string; done: boolean }
+type Props = { task: Task; rule: Rule; dateKey: string; done: boolean; skipped: boolean }
 
-export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
+export const TaskRow = ({ task, rule, dateKey, done, skipped }: Props) => {
   const run = useStore((s) => s.data.run)
   const live = !!run && run.taskId === task.id && run.date === dateKey
   const now = useNow(live && !run.paused)
@@ -20,17 +20,26 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
       <span className={`tabular font-mono text-[13px] whitespace-nowrap ${live ? 'text-ink' : 'text-mute'}`}>{rule.time || '—'}</span>
 
       <button className="flex flex-col py-3 pr-3 pl-4 text-left" onClick={() => actions.openEditor(task)}>
-        <span className={`text-[17px] leading-snug [overflow-wrap:anywhere] ${done ? 'text-mute line-through decoration-ink/60' : ''}`}>
+        <span
+          className={`text-[17px] leading-snug [overflow-wrap:anywhere] ${done ? 'text-mute line-through decoration-ink/60' : skipped ? 'text-mute' : ''}`}
+        >
           <span className={live ? 'marker' : ''}>{task.title}</span>
         </span>
-        {(isTimer || task.untilDone) && (
+        {(isTimer || task.untilDone || skipped) && (
           <span className="tabular mt-0.5 font-mono text-[12px] text-mute">
-            {[isTimer && `${rule.min} min`, task.untilDone && 'until done'].filter(Boolean).join(' · ')}
+            {[skipped && 'skipped', isTimer && `${rule.min} min`, task.untilDone && 'until done'].filter(Boolean).join(' · ')}
           </span>
         )}
       </button>
 
-      {live ? (
+      {skipped ? (
+        <button
+          className="h-10 px-1 font-mono text-[12px] text-mute underline underline-offset-4 hover:text-ink"
+          onClick={() => actions.unskipTask(task.id, dateKey)}
+        >
+          Restore
+        </button>
+      ) : live ? (
         <button
           aria-label="Open timer"
           className="tabular h-10 px-1 font-mono text-[15px] font-medium underline decoration-marker decoration-2 underline-offset-[6px]"

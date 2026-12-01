@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { DOW, WEEK_ORDER, parseDayKey } from '../lib/date'
+import { DOW, WEEK_ORDER, formatMonthDay, parseDayKey, todayKey } from '../lib/date'
+import { isSkipped, ruleFor } from '../lib/schedule'
 import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
 import { isDateRule, type Task } from '../lib/schema'
 import { isNative } from '../platform'
@@ -76,10 +77,10 @@ export const TaskSheet = () => {
   const editing = useStore((s) => s.editing)
   const day = useStore((s) => s.day)
   if (!editing) return null
-  return <TaskForm key={editing === 'new' ? 'new' : editing.id} initial={toDraft(editing, day)} />
+  return <TaskForm key={editing === 'new' ? 'new' : editing.id} initial={toDraft(editing, day)} day={day} />
 }
 
-const TaskForm = ({ initial }: { initial: Draft }) => {
+const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
   const [d, setD] = useState(initial)
   const [error, setError] = useState('')
   const isTimer = d.mode === 'timer'
@@ -252,6 +253,10 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
 
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
 
+        {d.id && (
+          <SkipButton taskId={d.id} day={day} />
+        )}
+
         <div className="mt-6 flex gap-2">
           {d.id && (
             <button
@@ -271,5 +276,30 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
         </div>
       </form>
     </Sheet>
+  )
+}
+
+/** Sets this task aside on the day being viewed, without touching other days. */
+const SkipButton = ({ taskId, day }: { taskId: string; day: string }) => {
+  const scheduled = useStore((s) => {
+    const task = s.data.tasks.find((t) => t.id === taskId)
+    return !!task && !!ruleFor(task, parseDayKey(day))
+  })
+  const skipped = useStore((s) => isSkipped(s.data, taskId, day))
+  if (!scheduled) return null
+  const date = parseDayKey(day)
+  const label = day === todayKey() ? 'today' : `on ${DOW[date.getDay()]} ${formatMonthDay(date)}`
+  return (
+    <button
+      type="button"
+      className="mt-6 h-11 w-full border border-rule text-[15px] hover:border-ink"
+      onClick={() => {
+        if (skipped) actions.unskipTask(taskId, day)
+        else actions.skipTask(taskId, day)
+        actions.closeEditor()
+      }}
+    >
+      {skipped ? `Restore ${label}` : `Skip ${label} only`}
+    </button>
   )
 }

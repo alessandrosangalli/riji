@@ -44,9 +44,45 @@ export const setDone = (data: AppData, taskId: string, key: string, done: boolea
   return { ...data, tasks, done: { ...data.done, [key]: day } }
 }
 
+/** Whether the user set this task, or the whole day, aside for that date. */
+export const isSkipped = (data: AppData, taskId: string, key: string) => {
+  const day = data.skipped?.[key]
+  return !!day && (!!day['*'] || !!day[taskId])
+}
+
+export const isDaySkipped = (data: AppData, key: string) => !!data.skipped?.[key]?.['*']
+
+/**
+ * Skips or restores one task on one day. Restoring a task on a skipped day turns the
+ * day-wide skip into per-task skips for the others.
+ */
+export const setSkipped = (data: AppData, taskId: string, key: string, skip: boolean): AppData => {
+  const day = { ...data.skipped?.[key] }
+  if (skip) day[taskId] = 1
+  else {
+    if (day['*']) {
+      delete day['*']
+      for (const { task } of instancesFor(data.tasks, new Date(`${key}T12:00`))) if (task.id !== taskId) day[task.id] = 1
+    }
+    delete day[taskId]
+  }
+  const skipped = { ...data.skipped, [key]: day }
+  if (!Object.keys(day).length) delete skipped[key]
+  return { ...data, skipped }
+}
+
+/** Skips or restores the whole day. */
+export const setDaySkipped = (data: AppData, key: string, skip: boolean): AppData => {
+  const skipped = { ...data.skipped }
+  if (skip) skipped[key] = { '*': 1 }
+  else delete skipped[key]
+  return { ...data, skipped }
+}
+
+/** done / total for a day; skipped tasks count for neither. */
 export const progressFor = (data: AppData, date: Date) => {
-  const list = instancesFor(data.tasks, date)
   const key = dayKey(date)
+  const list = instancesFor(data.tasks, date).filter((i) => !isSkipped(data, i.task.id, key))
   const done = list.filter((i) => isDone(data, i.task.id, key)).length
   return { done, total: list.length }
 }

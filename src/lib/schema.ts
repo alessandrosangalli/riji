@@ -48,6 +48,8 @@ export const AppData = z.object({
   tasks: z.array(Task),
   /** done[YYYY-MM-DD][taskId] = 1 */
   done: z.record(z.string(), z.record(z.string(), z.literal(1))),
+  /** skipped[YYYY-MM-DD][taskId] = 1; the key '*' skips the whole day */
+  skipped: z.record(z.string(), z.record(z.string(), z.literal(1))).optional(),
   run: Run.nullable(),
 })
 

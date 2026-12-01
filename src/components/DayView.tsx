@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { DOW, DOW_LONG, addDays, dayKey, formatMonthDay, parseDayKey, todayKey, weekStart } from '../lib/date'
-import { instancesFor, isDone, progressFor } from '../lib/schedule'
+import { instancesFor, isDaySkipped, isDone, isSkipped, progressFor } from '../lib/schedule'
 import { actions, useStore } from '../store'
 import { DotsIcon } from './icons'
 import { SyncBadge } from './SyncBadge'
@@ -13,6 +13,7 @@ export const DayView = () => {
   const today = todayKey()
   const list = instancesFor(data.tasks, date)
   const { done, total } = progressFor(data, date)
+  const dayOff = isDaySkipped(data, day)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const hasUpdate = useStore((s) => !!s.update)
 
@@ -48,8 +49,12 @@ export const DayView = () => {
         </div>
         <div className="flex items-end justify-between gap-4">
           <h1 className="font-serif text-[clamp(56px,16vw,76px)] leading-[0.9] tracking-[-0.01em]">{DOW_LONG[date.getDay()]}</h1>
-          <p className="tabular pb-2 font-mono text-[13px] whitespace-nowrap text-mute" aria-label={`${done} of ${total} done`}>
-            <span className="text-ink">{done}</span> / {total}
+          <p className="tabular pb-2 font-mono text-[13px] whitespace-nowrap text-mute" aria-label={dayOff ? 'Day skipped' : `${done} of ${total} done`}>
+            {dayOff ? 'day off' : (
+              <>
+                <span className="text-ink">{done}</span> / {total}
+              </>
+            )}
           </p>
         </div>
         <div className="mt-4 h-px bg-rule">
@@ -63,7 +68,14 @@ export const DayView = () => {
       <section className="relative mt-2 before:absolute before:inset-y-0 before:left-[60px] before:w-px before:bg-margin">
         {list.length ? (
           list.map(({ task, rule }) => (
-            <TaskRow key={task.id} task={task} rule={rule} dateKey={day} done={isDone(data, task.id, day)} />
+            <TaskRow
+              key={task.id}
+              task={task}
+              rule={rule}
+              dateKey={day}
+              done={isDone(data, task.id, day)}
+              skipped={isSkipped(data, task.id, day)}
+            />
           ))
         ) : (
           <div className="border-b border-rule py-14 pl-[76px] text-mute">
@@ -74,6 +86,23 @@ export const DayView = () => {
           </div>
         )}
       </section>
+
+      {list.length > 0 && (
+        <div className="mt-6 flex items-center justify-between gap-4 font-mono text-[12px] text-mute">
+          {dayOff ? (
+            <>
+              <span>Day off. Nothing here counts or reminds.</span>
+              <button className="py-2 text-ink underline decoration-marker decoration-2 underline-offset-4" onClick={() => actions.unskipDay(day)}>
+                Undo
+              </button>
+            </>
+          ) : (
+            <button className="py-2 underline underline-offset-4 hover:text-ink" onClick={() => actions.skipDay(day)}>
+              Skip this day
+            </button>
+          )}
+        </div>
+      )}
     </main>
   )
 }
@@ -91,6 +120,7 @@ const WeekStrip = ({ selected }: { selected: Date }) => {
         const { done, total } = progressFor(data, d)
         const sel = key === selectedKey
         const complete = total > 0 && done === total
+        const off = isDaySkipped(data, key)
         return (
           <button
             key={key}
@@ -102,7 +132,11 @@ const WeekStrip = ({ selected }: { selected: Date }) => {
             <b className={`tabular text-[17px] font-medium ${!sel && key === today ? 'underline decoration-margin decoration-2 underline-offset-4' : ''}`}>
               {d.getDate()}
             </b>
-            <i className={`block size-1 ${complete ? (sel ? 'bg-paper' : 'bg-ink') : total && done ? 'bg-mute' : 'bg-transparent'}`} />
+            <i
+              className={`block ${off ? 'h-px w-2.5 bg-mute' : 'size-1'} ${
+                off ? '' : complete ? (sel ? 'bg-paper' : 'bg-ink') : total && done ? 'bg-mute' : 'bg-transparent'
+              }`}
+            />
           </button>
         )
       })}

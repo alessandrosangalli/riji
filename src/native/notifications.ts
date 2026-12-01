@@ -2,14 +2,14 @@
  * Android notifications, scheduled on the phone itself: they fire with the app closed,
  * the screen locked, after a reboot and offline.
  *
- * - reminders: one weekly notification per task slot, a few minutes before if set
+ * - reminders: one notification per task per day for the next weeks, minus skipped days
  * - timer: the end of the running focus timer
  *
  * Both channels play res/raw/chime.wav (the same three tones as the web app).
  */
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { FIRST_REMINDER_ID, remindersFor } from '../lib/reminders'
-import type { Task } from '../lib/schema'
+import type { AppData } from '../lib/schema'
 
 const TIMER_ID = 1
 
@@ -45,12 +45,12 @@ export const setupNotifications = async () => {
 }
 
 /** Replaces every scheduled reminder with the ones these tasks need. */
-export const syncReminders = async (tasks: Task[]) => {
+export const syncReminders = async (data: AppData) => {
   const { notifications } = await LocalNotifications.getPending()
   const stale = notifications.filter((n) => n.id >= FIRST_REMINDER_ID)
   if (stale.length) await LocalNotifications.cancel({ notifications: stale.map((n) => ({ id: n.id })) })
 
-  const reminders = remindersFor(tasks)
+  const reminders = remindersFor(data)
   if (!reminders.length) return
   await LocalNotifications.schedule({
     notifications: reminders.map((r) => ({
@@ -59,7 +59,7 @@ export const syncReminders = async (tasks: Task[]) => {
       title: r.title,
       body: r.body,
       smallIcon: 'ic_stat_riji',
-      schedule: r.at ? { at: r.at, allowWhileIdle: true } : { on: r.weekly, allowWhileIdle: true },
+      schedule: { at: r.at, allowWhileIdle: true },
     })),
   })
 }

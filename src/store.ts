@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { armAlarm, disarmAlarm, setAlarmHandlers } from './lib/alarm'
 import { dayKey, todayKey } from './lib/date'
-import { remainingMs, ruleFor, setDone } from './lib/schedule'
+import { remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './lib/schedule'
 import { emptyData, type AppData, type Task } from './lib/schema'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
@@ -87,6 +87,22 @@ export const actions = {
   },
 
   toggleDone: (taskId: string, key: string) => mutate((d) => setDone(d, taskId, key, !d.done[key]?.[taskId])),
+
+  /** Sets one task aside for one day. */
+  skipTask: (taskId: string, key: string) => {
+    stopTimerIf((run) => run.taskId === taskId && run.date === key)
+    mutate((d) => setSkipped(d, taskId, key, true))
+    showToast('Skipped for this day', () => mutate((d) => setSkipped(d, taskId, key, false)))
+  },
+  unskipTask: (taskId: string, key: string) => mutate((d) => setSkipped(d, taskId, key, false)),
+
+  /** "Not today": nothing on this day counts or reminds. */
+  skipDay: (key: string) => {
+    stopTimerIf((run) => run.date === key)
+    mutate((d) => setDaySkipped(d, key, true))
+    showToast('Day skipped', () => mutate((d) => setDaySkipped(d, key, false)))
+  },
+  unskipDay: (key: string) => mutate((d) => setDaySkipped(d, key, false)),
 
   startTimer: (taskId: string, key: string) => {
     const { data } = get()
@@ -182,3 +198,12 @@ setAlarmHandlers({
     if (run?.paused) actions.togglePause()
   },
 })
+
+/** Cancels the running timer, quietly, when it belongs to what is being skipped. */
+const stopTimerIf = (match: (run: NonNullable<AppData['run']>) => boolean) => {
+  const run = get().data.run
+  if (!run || !match(run)) return
+  disarmAlarm()
+  mutate((d) => ({ ...d, run: null }))
+  set({ focusOpen: false })
+}

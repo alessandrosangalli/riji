@@ -27,10 +27,13 @@ export const startNative = async () => {
   let timer: ReturnType<typeof setTimeout> | undefined
   const resync = () => {
     clearTimeout(timer)
-    timer = setTimeout(() => void syncReminders(useStore.getState().data.tasks).catch(console.error), 400)
+    timer = setTimeout(() => void syncReminders(useStore.getState().data).catch(console.error), 400)
   }
   useStore.subscribe((s, prev) => {
-    if (s.data.tasks !== prev.data.tasks || s.mode !== prev.mode) resync()
+    const d = s.data, p = prev.data
+    if (d.tasks !== p.tasks || d.skipped !== p.skipped || d.done !== p.done || s.mode !== prev.mode) resync()
   })
   resync()
+  // the window of scheduled reminders rolls forward each time the app comes back
+  void App.addListener('resume', resync)
 }

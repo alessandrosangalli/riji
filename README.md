@@ -9,6 +9,8 @@ your data stays on the device, or in a single JSON file in the Google Drive of w
 - **Checkbox tasks**: tick and untick.
 - **Different times on different days**: one task can have its own time and duration per weekday.
 - **One-off tasks** on a single date.
+- **Until done**: shows on its days until checked off once, then disappears.
+- **Skip**: "Skip this day" sets a whole day aside, or skip one task on one day from its editor. Skipped tasks don't count and don't remind.
 
 ## Android app
 
@@ -16,7 +18,8 @@ your data stays on the device, or in a single JSON file in the Google Drive of w
 
 The same code wrapped with Capacitor. On top of the web app it has:
 
-- **Reminders**: each task can notify on time, or 1, 5, 15 or 60 minutes before. They are scheduled on the phone,
+- **Reminders**: each task can notify on time, or 1, 5, 15 or 60 minutes before. The next four weeks are scheduled on the phone
+  (rescheduled whenever the app opens or data changes),
   so they fire with the app closed, the screen locked, after a reboot and offline.
 - **Timer end** as a real notification with the chime.
 - **Google sign-in** that renews itself (no "Reconnect").
