@@ -12,6 +12,8 @@ export const DayView = () => {
   const date = parseDayKey(day)
   const today = todayKey()
   const list = instancesFor(data.tasks, date)
+  // skipped tasks stay out of sight; they are listed under Settings → Skipped
+  const visible = list.filter(({ task }) => !isSkipped(data, task.id, day))
   const { done, total } = progressFor(data, date)
   const dayOff = isDaySkipped(data, day)
   const touch = useRef<{ x: number; y: number } | null>(null)
@@ -66,17 +68,15 @@ export const DayView = () => {
 
       {/* the page: ruled lines with a red margin rule; times sit in the margin */}
       <section className="relative mt-2 before:absolute before:inset-y-0 before:left-[60px] before:w-px before:bg-margin">
-        {list.length ? (
-          list.map(({ task, rule }) => (
-            <TaskRow
-              key={task.id}
-              task={task}
-              rule={rule}
-              dateKey={day}
-              done={isDone(data, task.id, day)}
-              skipped={isSkipped(data, task.id, day)}
-            />
+        {visible.length ? (
+          visible.map(({ task, rule }) => (
+            <TaskRow key={task.id} task={task} rule={rule} dateKey={day} done={isDone(data, task.id, day)} />
           ))
+        ) : list.length ? (
+          <div className="border-b border-rule py-14 pl-[76px] text-mute">
+            <p className="font-serif text-2xl text-ink italic">{dayOff ? 'Day off.' : 'Nothing left here.'}</p>
+            <p className="mt-2 text-[15px]">{dayOff ? 'Nothing on this day counts or reminds.' : 'Everything on this day was skipped or moved.'}</p>
+          </div>
         ) : (
           <div className="border-b border-rule py-14 pl-[76px] text-mute">
             <p className="font-serif text-2xl text-ink italic">A blank page.</p>
@@ -91,12 +91,12 @@ export const DayView = () => {
         <div className="mt-6 flex items-center justify-between gap-4 font-mono text-[12px] text-mute">
           {dayOff ? (
             <>
-              <span>Day off. Nothing here counts or reminds.</span>
+              <span>Day skipped.</span>
               <button className="py-2 text-ink underline decoration-marker decoration-2 underline-offset-4" onClick={() => actions.unskipDay(day)}>
                 Undo
               </button>
             </>
-          ) : (
+          ) : visible.length > 0 && (
             <button className="py-2 underline underline-offset-4 hover:text-ink" onClick={() => actions.skipDay(day)}>
               Skip this day
             </button>

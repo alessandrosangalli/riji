@@ -1,6 +1,8 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { DRIVE_FILE_NAME } from '../config'
 import { driveConfigured } from '../env'
+import { DOW, formatMonthDay, parseDayKey, todayKey } from '../lib/date'
+import { skippedFrom } from '../lib/schedule'
 import { parseData } from '../lib/schema'
 import { connectGoogle, disconnectGoogle, exportJson, resetDevice } from '../sync'
 import { actions, showToast, useStore } from '../store'
@@ -58,6 +60,8 @@ export const SettingsSheet = () => {
           : 'No account. Everything stays on this device.'}
       </p>
 
+      <SkippedList />
+
       <div className="border-t border-rule">
         {mode === 'google' ? (
           <>
@@ -87,5 +91,38 @@ export const SettingsSheet = () => {
         </Row>
       </div>
     </Sheet>
+  )
+}
+
+/** Days and tasks set aside from today on, each with a way back. Hidden from the day pages. */
+const SkippedList = () => {
+  const data = useStore((s) => s.data)
+  const items = skippedFrom(data, todayKey())
+  if (!items.length) return null
+  return (
+    <section className="mb-6">
+      <p className="mb-2 font-mono text-[11px] text-mute">Skipped</p>
+      <ul className="border-t border-rule">
+        {items.map(({ key, task }) => {
+          const date = parseDayKey(key)
+          return (
+            <li key={`${key}-${task?.id ?? '*'}`} className="flex min-h-14 items-center justify-between gap-3 border-b border-rule">
+              <div className="flex min-w-0 flex-col py-2">
+                <span className="text-[16px] [overflow-wrap:anywhere]">{task ? task.title : 'Whole day'}</span>
+                <span className="font-mono text-[12px] text-mute">
+                  {key === todayKey() ? 'Today' : `${DOW[date.getDay()]} ${formatMonthDay(date)}`}
+                </span>
+              </div>
+              <button
+                className="h-10 shrink-0 px-1 font-mono text-[12px] text-mute underline underline-offset-4 hover:text-ink"
+                onClick={() => (task ? actions.unskipTask(task.id, key) : actions.unskipDay(key))}
+              >
+                Restore
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
   )
 }

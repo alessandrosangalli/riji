@@ -136,3 +136,22 @@ export const postpone = (data: AppData, taskId: string, from: string, to: string
   if (isSkipped(next, taskId, to)) next = setSkipped(next, taskId, to, false)
   return next
 }
+
+export type SkippedItem = { key: string; task?: Task }
+
+/**
+ * What is set aside from `fromKey` on, by date: whole days (no task) and single tasks.
+ * Entries for tasks that are no longer scheduled that day are left out.
+ */
+export const skippedFrom = (data: AppData, fromKey: string): SkippedItem[] =>
+  Object.keys(data.skipped ?? {})
+    .filter((key) => key >= fromKey)
+    .sort()
+    .flatMap((key) => {
+      const day = data.skipped![key]!
+      if (day['*']) return [{ key }]
+      const date = new Date(`${key}T12:00`)
+      return instancesFor(data.tasks, date)
+        .filter(({ task }) => day[task.id])
+        .map(({ task }) => ({ key, task }))
+    })

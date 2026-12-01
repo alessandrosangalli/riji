@@ -92,7 +92,7 @@ export const actions = {
   skipTask: (taskId: string, key: string) => {
     stopTimerIf((run) => run.taskId === taskId && run.date === key)
     mutate((d) => setSkipped(d, taskId, key, true))
-    showToast('Skipped for this day', () => mutate((d) => setSkipped(d, taskId, key, false)))
+    showToast('Skipped. Restore it in Settings', () => mutate((d) => setSkipped(d, taskId, key, false)))
   },
   unskipTask: (taskId: string, key: string) => mutate((d) => setSkipped(d, taskId, key, false)),
 
@@ -111,7 +111,7 @@ export const actions = {
   skipDay: (key: string) => {
     stopTimerIf((run) => run.date === key)
     mutate((d) => setDaySkipped(d, key, true))
-    showToast('Day skipped', () => mutate((d) => setDaySkipped(d, key, false)))
+    showToast('Day skipped. Restore it in Settings', () => mutate((d) => setDaySkipped(d, key, false)))
   },
   unskipDay: (key: string) => mutate((d) => setDaySkipped(d, key, false)),
 

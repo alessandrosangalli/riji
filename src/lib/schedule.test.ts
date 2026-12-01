@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatCountdown } from './date'
-import { instancesFor, isDaySkipped, isDone, isSkipped, postpone, postponedKey, progressFor, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './schedule'
+import { instancesFor, isDaySkipped, isDone, isSkipped, postpone, postponedKey, progressFor, skippedFrom, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './schedule'
 import { remindersFor } from './reminders'
 import { parseData, type Task } from './schema'
 import { sampleData } from './seed'
@@ -202,5 +202,19 @@ describe('postpone', () => {
   it('brings the task back on a skipped target day', () => {
     const d = postpone({ ...base, tasks: [weekly], skipped: { '2026-12-01': { w: 1 } } }, 'w', '2026-11-30', '2026-12-01')
     expect(isSkipped(d, 'w', '2026-12-01')).toBe(false)
+  })
+})
+
+describe('skippedFrom', () => {
+  it('lists whole days and single tasks from a date on, by date', () => {
+    const data = {
+      v: 1 as const, updatedAt: 0, done: {}, run: null,
+      tasks: [music],
+      skipped: { '2026-11-23': { m: 1 as const }, '2026-12-03': { m: 1 as const, gone: 1 as const }, '2026-12-01': { '*': 1 as const } },
+    }
+    expect(skippedFrom(data, '2026-11-30').map((i) => [i.key, i.task?.id])).toEqual([
+      ['2026-12-01', undefined],
+      ['2026-12-03', 'm'],
+    ])
   })
 })
