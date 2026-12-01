@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatCountdown } from './date'
-import { instancesFor, progressFor, remainingMs, ruleFor } from './schedule'
+import { instancesFor, isDone, progressFor, remainingMs, ruleFor, setDone } from './schedule'
 import { remindersFor } from './reminders'
 import { parseData, type Task } from './schema'
 import { sampleData } from './seed'
@@ -97,5 +97,31 @@ describe('remindersFor', () => {
     expect(remindersFor([task(5, [{ date: '2026-11-29', time: '08:00', min: 30 }])], now)).toEqual([])
     const future = remindersFor([task(5, [{ date: '2026-12-01', time: '08:00', min: 30 }])], now)
     expect(future[0]?.at).toEqual(new Date('2026-12-01T07:55'))
+  })
+})
+
+describe('until-done tasks', () => {
+  const chore: Task = { id: 'ac', title: 'Fix the AC', mode: 'check', untilDone: true, rules: [{ days: [1, 2, 3, 4, 5], time: '09:00', min: 15 }] }
+  const base = () => ({ ...sampleData(), tasks: [chore] })
+
+  it('shows every scheduled day until checked, then disappears', () => {
+    const data = setDone(base(), 'ac', '2026-12-01', true) // Tuesday
+    expect(instancesFor(data.tasks, day('2026-11-30'))).toHaveLength(1)
+    expect(instancesFor(data.tasks, day('2026-12-01'))).toHaveLength(1) // shown as done that day
+    expect(isDone(data, 'ac', '2026-12-01')).toBe(true)
+    expect(instancesFor(data.tasks, day('2026-12-02'))).toHaveLength(0)
+    expect(instancesFor(data.tasks, day('2026-12-08'))).toHaveLength(0)
+    expect(remindersFor(data.tasks)).toEqual([])
+  })
+
+  it('comes back when unchecked on the day it was finished', () => {
+    const data = setDone(setDone(base(), 'ac', '2026-12-01', true), 'ac', '2026-12-01', false)
+    expect(data.tasks[0]?.completedOn).toBeUndefined()
+    expect(instancesFor(data.tasks, day('2026-12-08'))).toHaveLength(1)
+  })
+
+  it('leaves normal repeating tasks alone', () => {
+    const data = setDone(sampleData(), 'music', '2026-11-30', true)
+    expect(instancesFor(data.tasks, day('2026-12-02')).some((i) => i.task.id === 'music')).toBe(true)
   })
 })

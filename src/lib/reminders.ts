@@ -33,7 +33,7 @@ export const remindersFor = (tasks: Task[], now = new Date()): Reminder[] => {
   const out: Reminder[] = []
   for (const task of tasks) {
     const lead = remindOf(task)
-    if (lead === null) continue
+    if (lead === null || (task.untilDone && task.completedOn)) continue
     const body = (time: string) => (lead === 0 ? `Now · ${time}` : `In ${lead === 60 ? '1 hour' : `${lead} min`} · ${time}`)
     for (const rule of task.rules) {
       if (!rule.time) continue

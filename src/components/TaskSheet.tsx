@@ -12,6 +12,8 @@ type Draft = {
   title: string
   mode: Task['mode']
   once: boolean
+  untilDone: boolean
+  completedOn?: string
   slots: Slot[]
   one: { date: string; time: string; min: string }
   remind: number | null
@@ -27,6 +29,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       title: '',
       mode: 'timer',
       once: false,
+      untilDone: false,
       slots: [{ days: [dow], time: '', min: '30' }],
       one: { date: dayKey, time: '', min: '30' },
       remind: 0,
@@ -38,6 +41,8 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
     title: task.title,
     mode: task.mode,
     once,
+    untilDone: !!task.untilDone && !once,
+    completedOn: task.completedOn,
     slots: once
       ? [{ days: [dow], time: first.time, min: String(first.min) }]
       : task.rules.flatMap((r) => (isDateRule(r) ? [] : [{ days: [...r.days], time: r.time, min: String(r.min) }])),
@@ -49,7 +54,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
 const minutes = (v: string) => Math.min(1440, Math.max(1, Math.round(Number(v)) || 30))
 
 const Segmented = <T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) => (
-  <div className="grid grid-cols-2 border border-rule">
+  <div className="grid auto-cols-fr grid-flow-col border border-rule">
     {options.map(([v, label]) => (
       <button
         key={v}
@@ -107,7 +112,15 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
       rules = d.slots.filter((s) => s.days.length).map((s) => ({ days: [...s.days].sort(), time: s.time, min: minutes(s.min) }))
       if (!rules.length) return setError('Pick at least one day.')
     }
-    actions.saveTask({ id: d.id ?? newId(), title, mode: d.mode, rules, remind: d.remind })
+    const until = !d.once && d.untilDone
+    actions.saveTask({
+      id: d.id ?? newId(),
+      title,
+      mode: d.mode,
+      rules,
+      remind: d.remind,
+      ...(until ? { untilDone: true, ...(d.completedOn ? { completedOn: d.completedOn } : {}) } : {}),
+    })
     actions.closeEditor()
   }
 
@@ -134,7 +147,14 @@ const TaskForm = ({ initial }: { initial: Draft }) => {
 
         <div className="space-y-2">
           <Segmented value={d.mode} onChange={(mode) => patch({ mode })} options={[['timer', 'Timer'], ['check', 'Checkbox']]} />
-          <Segmented value={d.once ? 'once' : 'repeat'} onChange={(v) => patch({ once: v === 'once' })} options={[['repeat', 'Repeats'], ['once', 'One day']]} />
+          <Segmented
+            value={d.once ? 'once' : d.untilDone ? 'until' : 'repeat'}
+            onChange={(v) => patch({ once: v === 'once', untilDone: v === 'until' })}
+            options={[['repeat', 'Repeats'], ['until', 'Until done'], ['once', 'One day']]}
+          />
+          {d.untilDone && (
+            <p className="pt-1 text-[13px] text-mute">Shows on these days until you check it off once. Then it is gone.</p>
+          )}
         </div>
 
         <div className="mt-6 space-y-3">

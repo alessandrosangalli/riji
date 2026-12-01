@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { armAlarm, disarmAlarm, setAlarmHandlers } from './lib/alarm'
 import { dayKey, todayKey } from './lib/date'
-import { remainingMs, ruleFor } from './lib/schedule'
+import { remainingMs, ruleFor, setDone } from './lib/schedule'
 import { emptyData, type AppData, type Task } from './lib/schema'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
@@ -86,13 +86,7 @@ export const actions = {
     )
   },
 
-  toggleDone: (taskId: string, key: string) =>
-    mutate((d) => {
-      const day = { ...d.done[key] }
-      if (day[taskId]) delete day[taskId]
-      else day[taskId] = 1
-      return { ...d, done: { ...d.done, [key]: day } }
-    }),
+  toggleDone: (taskId: string, key: string) => mutate((d) => setDone(d, taskId, key, !d.done[key]?.[taskId])),
 
   startTimer: (taskId: string, key: string) => {
     const { data } = get()
@@ -137,11 +131,7 @@ export const actions = {
     const title = data.tasks.find((t) => t.id === run.taskId)?.title ?? ''
     // when the countdown ran out, the alarm track is ringing the chime: let it play
     if (remainingMs(run, Date.now()) > 0) disarmAlarm()
-    mutate((d) => ({
-      ...d,
-      run: null,
-      done: { ...d.done, [run.date]: { ...d.done[run.date], [run.taskId]: 1 } },
-    }))
+    mutate((d) => ({ ...setDone(d, run.taskId, run.date, true), run: null }))
     set({ finished: { title }, focusOpen: true })
   },
 

@@ -6,6 +6,8 @@ export type Instance = { task: Task; rule: Rule }
 /** The rule of `task` that applies on `date`, if any. A one-off date wins over a weekly slot. */
 export const ruleFor = (task: Task, date: Date): Rule | undefined => {
   const key = dayKey(date)
+  // an until-done task is gone after the day it was checked off
+  if (task.untilDone && task.completedOn && key > task.completedOn) return undefined
   const dow = date.getDay()
   return (
     task.rules.find((r) => isDateRule(r) && r.date === key) ??
@@ -23,6 +25,24 @@ export const instancesFor = (tasks: Task[], date: Date): Instance[] =>
     .sort((a, b) => a.rule.time.localeCompare(b.rule.time))
 
 export const isDone = (data: AppData, taskId: string, key: string) => !!data.done[key]?.[taskId]
+
+/**
+ * Marks a task done or not done on one day. For until-done tasks this also records or
+ * clears the day it was finished for good.
+ */
+export const setDone = (data: AppData, taskId: string, key: string, done: boolean): AppData => {
+  const day = { ...data.done[key] }
+  if (done) day[taskId] = 1
+  else delete day[taskId]
+  const tasks = data.tasks.map((t) => {
+    if (t.id !== taskId || !t.untilDone) return t
+    if (done) return { ...t, completedOn: key }
+    if (t.completedOn !== key) return t
+    const { completedOn: _, ...rest } = t
+    return rest
+  })
+  return { ...data, tasks, done: { ...data.done, [key]: day } }
+}
 
 export const progressFor = (data: AppData, date: Date) => {
   const list = instancesFor(data.tasks, date)

@@ -25,6 +25,10 @@ export const Task = z.object({
   rules: z.array(Rule).min(1),
   /** minutes before the task to remind (Android app). null = off; missing = on time */
   remind: z.number().int().min(0).max(1440).nullable().optional(),
+  /** shows on its days until checked off once, then disappears */
+  untilDone: z.boolean().optional(),
+  /** YYYY-MM-DD it was checked off (untilDone tasks only) */
+  completedOn: z.string().optional(),
 })
 
 export const Run = z.object({

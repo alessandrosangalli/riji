@@ -23,7 +23,11 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
         <span className={`text-[17px] leading-snug [overflow-wrap:anywhere] ${done ? 'text-mute line-through decoration-ink/60' : ''}`}>
           <span className={live ? 'marker' : ''}>{task.title}</span>
         </span>
-        {isTimer && <span className="tabular mt-0.5 font-mono text-[12px] text-mute">{rule.min} min</span>}
+        {(isTimer || task.untilDone) && (
+          <span className="tabular mt-0.5 font-mono text-[12px] text-mute">
+            {[isTimer && `${rule.min} min`, task.untilDone && 'until done'].filter(Boolean).join(' · ')}
+          </span>
+        )}
       </button>
 
       {live ? (
