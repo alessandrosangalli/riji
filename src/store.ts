@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { armAlarm, disarmAlarm, setAlarmHandlers } from './lib/alarm'
-import { dayKey, todayKey } from './lib/date'
-import { remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './lib/schedule'
+import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
+import { postpone, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './lib/schedule'
 import { emptyData, type AppData, type Task } from './lib/schema'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
@@ -95,6 +95,17 @@ export const actions = {
     showToast('Skipped for this day', () => mutate((d) => setSkipped(d, taskId, key, false)))
   },
   unskipTask: (taskId: string, key: string) => mutate((d) => setSkipped(d, taskId, key, false)),
+
+  /** Moves one occurrence of a task from day `from` to day `to`; the rest of the task stays. */
+  postponeTask: (taskId: string, from: string, to: string) => {
+    const before = get().data
+    stopTimerIf((run) => run.taskId === taskId && run.date === from)
+    mutate((d) => postpone(d, taskId, from, to))
+    const date = parseDayKey(to)
+    showToast(`Moved to ${DOW[date.getDay()]} ${formatMonthDay(date)}`, () =>
+      mutate((d) => ({ ...d, tasks: before.tasks, skipped: before.skipped })),
+    )
+  },
 
   /** "Not today": nothing on this day counts or reminds. */
   skipDay: (key: string) => {

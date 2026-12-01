@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatCountdown } from './date'
-import { instancesFor, isDaySkipped, isDone, isSkipped, progressFor, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './schedule'
+import { instancesFor, isDaySkipped, isDone, isSkipped, postpone, postponedKey, progressFor, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './schedule'
 import { remindersFor } from './reminders'
 import { parseData, type Task } from './schema'
 import { sampleData } from './seed'
@@ -159,5 +159,48 @@ describe('until-done tasks', () => {
   it('leaves normal repeating tasks alone', () => {
     const data = setDone(sampleData(), 'music', '2026-11-30', true)
     expect(instancesFor(data.tasks, day('2026-12-02')).some((i) => i.task.id === 'music')).toBe(true)
+  })
+})
+
+describe('postpone', () => {
+  const base = { v: 1 as const, updatedAt: 0, done: {}, run: null }
+  const weekly: Task = { id: 'w', title: 'Run', mode: 'check', rules: [{ days: [1, 3], time: '07:00', min: 30 }] }
+
+  it('computes target days, clamping a month to its last day', () => {
+    expect(postponedKey('2026-11-30', { days: 1 })).toBe('2026-12-01')
+    expect(postponedKey('2026-11-30', { days: 5 })).toBe('2026-12-05')
+    expect(postponedKey('2026-11-30', { months: 1 })).toBe('2026-12-30')
+    expect(postponedKey('2027-01-31', { months: 1 })).toBe('2027-02-28')
+    expect(postponedKey('2026-12-15', { months: 1 })).toBe('2027-01-15')
+  })
+
+  it('moves one weekly occurrence and leaves the other weeks alone', () => {
+    const next = postpone({ ...base, tasks: [weekly] }, 'w', '2026-11-30', '2026-12-01')
+    const task = next.tasks[0]!
+    expect(isSkipped(next, 'w', '2026-11-30')).toBe(true)
+    expect(ruleFor(task, day('2026-12-01'))).toMatchObject({ time: '07:00', min: 30 })
+    expect(ruleFor(task, day('2026-12-07'))).toMatchObject({ time: '07:00' })
+    expect(isSkipped(next, 'w', '2026-12-07')).toBe(false)
+  })
+
+  it('moves a one-off task without leaving a skip behind', () => {
+    const once: Task = { id: 'o', title: 'Dentist', mode: 'check', rules: [{ date: '2026-11-30', time: '09:00', min: 30 }] }
+    const next = postpone({ ...base, tasks: [once] }, 'o', '2026-11-30', '2026-12-30')
+    expect(next.tasks[0]!.rules).toEqual([{ date: '2026-12-30', time: '09:00', min: 30 }])
+    expect(next.skipped?.['2026-11-30']).toBeUndefined()
+  })
+
+  it('moves an already postponed occurrence again, keeping its weekly slot skipped', () => {
+    let d = postpone({ ...base, tasks: [weekly] }, 'w', '2026-11-30', '2026-12-02') // onto Wednesday
+    d = postpone(d, 'w', '2026-12-02', '2026-12-03')
+    const task = d.tasks[0]!
+    expect(isSkipped(d, 'w', '2026-12-02')).toBe(true)
+    expect(ruleFor(task, day('2026-12-03'))).toBeDefined()
+    expect(task.rules.filter((r) => 'date' in r)).toHaveLength(1)
+  })
+
+  it('brings the task back on a skipped target day', () => {
+    const d = postpone({ ...base, tasks: [weekly], skipped: { '2026-12-01': { w: 1 } } }, 'w', '2026-11-30', '2026-12-01')
+    expect(isSkipped(d, 'w', '2026-12-01')).toBe(false)
   })
 })

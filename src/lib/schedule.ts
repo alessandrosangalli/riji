@@ -90,3 +90,49 @@ export const progressFor = (data: AppData, date: Date) => {
 /** ms left on the running timer at `now`. */
 export const remainingMs = (run: NonNullable<AppData['run']>, now: number) =>
   run.paused ? run.left : run.end - now
+
+/** How far a single occurrence can be pushed: days, or one calendar month. */
+export type Delay = { days: number } | { months: 1 }
+
+export const POSTPONE_OPTIONS: [Delay, string][] = [
+  [{ days: 1 }, '1 day'],
+  [{ days: 2 }, '2 days'],
+  [{ days: 3 }, '3 days'],
+  [{ days: 5 }, '5 days'],
+  [{ months: 1 }, '1 month'],
+]
+
+/** `key` moved by `delay`. A month from Jan 31 lands on the last day of February. */
+export const postponedKey = (key: string, delay: Delay) => {
+  const d = new Date(`${key}T12:00`)
+  if ('days' in delay) d.setDate(d.getDate() + delay.days)
+  else {
+    const day = d.getDate()
+    d.setDate(1)
+    d.setMonth(d.getMonth() + delay.months)
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+  }
+  return dayKey(d)
+}
+
+/**
+ * Moves the occurrence of a task on `from` to `to`, same time and length. A one-off date
+ * is moved; a weekly occurrence is skipped on `from` and added as a one-off on `to`.
+ * Other days of the task are untouched.
+ */
+export const postpone = (data: AppData, taskId: string, from: string, to: string): AppData => {
+  const task = data.tasks.find((t) => t.id === taskId)
+  const rule = task && ruleFor(task, new Date(`${from}T12:00`))
+  if (!task || !rule || from === to) return data
+  const moved = { date: to, time: rule.time, min: rule.min }
+  const rules = [
+    ...task.rules.filter((r) => !(isDateRule(r) && (r.date === from || r.date === to))),
+    moved,
+  ]
+  const updated = { ...task, rules }
+  let next: AppData = { ...data, tasks: data.tasks.map((t) => (t.id === taskId ? updated : t)) }
+  // a weekly slot on `from` would bring the task back there without a skip
+  if (ruleFor(updated, new Date(`${from}T12:00`))) next = setSkipped(next, taskId, from, true)
+  if (isSkipped(next, taskId, to)) next = setSkipped(next, taskId, to, false)
+  return next
+}

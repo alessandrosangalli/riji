@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { DOW, WEEK_ORDER, formatMonthDay, parseDayKey, todayKey } from '../lib/date'
-import { isSkipped, ruleFor } from '../lib/schedule'
+import { POSTPONE_OPTIONS, isSkipped, postponedKey, ruleFor } from '../lib/schedule'
 import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
-import { isDateRule, type Task } from '../lib/schema'
+import { isDateRule, type DateRule, type Task } from '../lib/schema'
 import { isNative } from '../platform'
 import { actions, useStore } from '../store'
 import { Sheet } from './Sheet'
@@ -17,6 +17,8 @@ type Draft = {
   completedOn?: string
   slots: Slot[]
   one: { date: string; time: string; min: string }
+  /** one-off dates of a repeating task (e.g. postponed occurrences), kept as they are */
+  extra: DateRule[]
   remind: number | null
 }
 
@@ -33,6 +35,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       untilDone: false,
       slots: [{ days: [dow], time: '', min: '30' }],
       one: { date: dayKey, time: '', min: '30' },
+      extra: [],
       remind: 0,
     }
   const first = task.rules[0]!
@@ -48,6 +51,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       ? [{ days: [dow], time: first.time, min: String(first.min) }]
       : task.rules.flatMap((r) => (isDateRule(r) ? [] : [{ days: [...r.days], time: r.time, min: String(r.min) }])),
     one: once ? { date: first.date, time: first.time, min: String(first.min) } : { date: dayKey, time: '', min: '30' },
+    extra: once ? [] : task.rules.filter(isDateRule),
     remind: remindOf(task),
   }
 }
@@ -112,6 +116,7 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
     } else {
       rules = d.slots.filter((s) => s.days.length).map((s) => ({ days: [...s.days].sort(), time: s.time, min: minutes(s.min) }))
       if (!rules.length) return setError('Pick at least one day.')
+      rules.push(...d.extra)
     }
     const until = !d.once && d.untilDone
     actions.saveTask({
@@ -254,7 +259,10 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
         {error && <p className="mt-3 text-sm text-danger">{error}</p>}
 
         {d.id && (
-          <SkipButton taskId={d.id} day={day} />
+          <>
+            <SkipButton taskId={d.id} day={day} />
+            <PostponeRow taskId={d.id} day={day} />
+          </>
         )}
 
         <div className="mt-6 flex gap-2">
@@ -301,5 +309,39 @@ const SkipButton = ({ taskId, day }: { taskId: string; day: string }) => {
     >
       {skipped ? `Restore ${label}` : `Skip ${label} only`}
     </button>
+  )
+}
+
+/** Pushes the occurrence on the viewed day forward; the task's other days stay as they are. */
+const PostponeRow = ({ taskId, day }: { taskId: string; day: string }) => {
+  const available = useStore((s) => {
+    const task = s.data.tasks.find((t) => t.id === taskId)
+    return !!task && !!ruleFor(task, parseDayKey(day)) && !isSkipped(s.data, taskId, day) && !s.data.done[day]?.[taskId]
+  })
+  if (!available) return null
+  return (
+    <div className="mt-3">
+      <p className="mb-2 font-mono text-[11px] text-mute">Postpone {day === todayKey() ? 'today' : 'this day'} by</p>
+      <div className="grid grid-cols-5 gap-px border border-rule bg-rule">
+        {POSTPONE_OPTIONS.map(([delay, label]) => {
+          const to = postponedKey(day, delay)
+          const date = parseDayKey(to)
+          return (
+            <button
+              key={label}
+              type="button"
+              title={`${DOW[date.getDay()]} ${formatMonthDay(date)}`}
+              className="h-10 bg-paper font-mono text-[12px] text-mute hover:text-ink"
+              onClick={() => {
+                actions.postponeTask(taskId, day, to)
+                actions.closeEditor()
+              }}
+            >
+              {label}
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }
