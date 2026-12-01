@@ -7,6 +7,9 @@ import { loadLocalData, loadMode, type Mode } from './storage/local'
 
 export type SyncStatus = 'off' | 'syncing' | 'saved' | 'needs-auth' | 'offline' | 'error'
 
+/** A newer APK on GitHub (Android app only). progress is 0–1 while downloading. */
+export type Update = { version: string; url: string; progress: number | null; error?: string }
+
 export type Toast = { id: number; message: string; undo?: () => void }
 
 type State = {
@@ -21,6 +24,7 @@ type State = {
   editing: Task | 'new' | null
   settingsOpen: boolean
   toast: Toast | null
+  update: Update | null
 }
 
 const initialMode = loadMode()
@@ -35,6 +39,7 @@ export const useStore = create<State>()(() => ({
   editing: null,
   settingsOpen: false,
   toast: null,
+  update: null,
 }))
 
 const set = useStore.setState

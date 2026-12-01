@@ -2,8 +2,12 @@
 import { App } from '@capacitor/app'
 import { actions, useStore } from '../store'
 import { setupNotifications, syncReminders } from './notifications'
+import { checkForUpdate } from './updater'
 
 export const startNative = async () => {
+  void checkForUpdate(true)
+  void App.addListener('resume', () => void checkForUpdate())
+
   // Back closes whatever is on top before leaving the app.
   void App.addListener('backButton', () => {
     const s = useStore.getState()

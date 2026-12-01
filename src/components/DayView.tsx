@@ -14,10 +14,11 @@ export const DayView = () => {
   const list = instancesFor(data.tasks, date)
   const { done, total } = progressFor(data, date)
   const touch = useRef<{ x: number; y: number } | null>(null)
+  const hasUpdate = useStore((s) => !!s.update)
 
   return (
     <main
-      className="mx-auto max-w-[560px] px-[max(5vw,16px)] pt-[calc(env(safe-area-inset-top)+24px)] pb-40"
+      className={`mx-auto max-w-[560px] px-[max(5vw,16px)] ${hasUpdate ? 'pt-4' : 'pt-[calc(env(safe-area-inset-top)+24px)]'} pb-40`}
       onTouchStart={(e) => {
         const t = e.touches[0]
         if (t) touch.current = { x: t.clientX, y: t.clientY }

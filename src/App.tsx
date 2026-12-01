@@ -5,6 +5,7 @@ import { RunningBar } from './components/RunningBar'
 import { SettingsSheet } from './components/SettingsSheet'
 import { TaskSheet } from './components/TaskSheet'
 import { Toast } from './components/Toast'
+import { UpdateBar } from './components/UpdateBar'
 import { Welcome } from './components/Welcome'
 import { useTimerWatcher } from './hooks/useTimerWatcher'
 import { actions, useStore } from './store'
@@ -18,6 +19,7 @@ export const App = () => {
 
   return (
     <>
+      <UpdateBar />
       <DayView />
       <button
         aria-label="New task"

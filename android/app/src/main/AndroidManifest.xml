@@ -41,5 +41,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- reminders and the timer are exact alarms: granted automatically on Android 13+ -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!-- in-app updates: hand the downloaded APK to the system installer -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" tools:replace="android:maxSdkVersion" />
 </manifest>
