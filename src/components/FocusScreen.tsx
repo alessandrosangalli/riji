@@ -32,7 +32,7 @@ export const FocusScreen = () => {
 
       <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-between gap-6 wide:grid wide:max-w-[960px] wide:grid-cols-[minmax(0,1.25fr)_minmax(240px,0.85fr)] wide:items-center wide:gap-10 lg:gap-16">
         <div className="flex flex-1 flex-col justify-center wide:flex-none">
-          <h2 className="font-serif italic text-[clamp(32px,9vw,44px)] leading-[1.05] wide:text-[clamp(28px,4vw,48px)] compact-land:text-[26px]">
+          <h2 className="font-serif text-[clamp(26px,7.5vw,38px)] leading-[1.1] tracking-[-0.02em] wide:text-[clamp(24px,3.4vw,42px)] compact-land:text-[22px]">
             <span className={isDone ? 'line-through decoration-1' : ''}>{isDone ? finished?.title : title}</span>
           </h2>
 
@@ -42,7 +42,7 @@ export const FocusScreen = () => {
                 run?.paused ? 'opacity-35' : ''
               }`}
             >
-              {isDone ? <span className="font-serif tracking-normal italic">Done.</span> : formatCountdown(left)}
+              {isDone ? <span className="font-serif tracking-[-0.02em]">Done.</span> : formatCountdown(left)}
             </p>
             {isDone && <HankoSeal className="h-14 w-12 shrink-0 text-seal -rotate-6 opacity-90 compact-land:h-10 compact-land:w-9" />}
           </div>

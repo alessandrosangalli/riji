@@ -105,7 +105,7 @@ export const DayView = () => {
             </button>
           </div>
           <div className="flex items-end justify-between gap-4">
-            <h1 className="font-serif italic text-[clamp(52px,15vw,76px)] leading-[0.9] tracking-[-0.01em] wide:text-[clamp(36px,4.8vw,64px)] compact-land:text-[34px]">
+            <h1 className="font-serif text-[clamp(40px,11.5vw,60px)] leading-[0.98] tracking-[-0.02em] wide:text-[clamp(30px,3.8vw,50px)] compact-land:text-[28px]">
               {DOW_LONG[date.getDay()]}
             </h1>
             <p className="tabular flex items-center gap-2 pb-2 compact-land:pb-1 font-mono text-[13px] whitespace-nowrap text-mute" aria-label={dayOff ? 'Day skipped' : `${done} of ${total} done`}>
@@ -144,12 +144,12 @@ export const DayView = () => {
             ))
           ) : list.length ? (
             <div className="border-b border-rule py-14 compact-land:py-10 pl-[76px] text-mute lg:pl-[92px]">
-              <p className="font-serif text-2xl text-ink italic">{dayOff ? 'Day off.' : 'Nothing left here.'}</p>
+              <p className="font-serif text-2xl text-ink">{dayOff ? 'Day off.' : 'Nothing left here.'}</p>
               <p className="mt-2 text-[15px]">{dayOff ? 'Nothing on this day counts or reminds.' : 'Everything on this day was skipped or moved.'}</p>
             </div>
           ) : (
             <div className="border-b border-rule py-14 compact-land:py-10 pl-[76px] text-mute lg:pl-[92px]">
-              <p className="font-serif text-2xl text-ink italic">A blank page.</p>
+              <p className="font-serif text-2xl text-ink">A blank page.</p>
               <button className="mt-2 text-[15px] underline decoration-margin underline-offset-4 hover:text-ink" onClick={() => actions.openEditor('new')}>
                 Write a task
               </button>

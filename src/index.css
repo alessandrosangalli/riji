@@ -1,6 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource/instrument-serif/400.css';
-@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource/shippori-mincho/latin-400.css';
+@import '@fontsource/shippori-mincho/latin-ext-400.css';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
@@ -59,7 +59,7 @@
   --color-on-marker: #1b1b1a;
   --color-danger: var(--danger);
   --font-sans: 'Geist Variable', system-ui, sans-serif;
-  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-serif: 'Shippori Mincho', Georgia, serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 }
 

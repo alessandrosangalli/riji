@@ -12,7 +12,7 @@ export const Welcome = () => {
       <div className="relative flex flex-1 flex-col justify-center border-y border-rule bg-[repeating-linear-gradient(transparent_0_39px,var(--rule)_39px_40px)] py-10 pl-14 pr-4 before:absolute before:inset-y-0 before:left-8 before:w-px before:bg-margin wide:min-h-[340px] compact-land:min-h-0 compact-land:py-6">
         <HankoSeal className="absolute top-4 right-4 h-8 w-7 text-seal opacity-90 compact-land:h-6 compact-land:w-5" />
         <p className="mb-2 font-mono text-[11px] tracking-[0.14em] text-mute uppercase">日记 · daily notebook</p>
-        <h1 className="font-serif italic text-[clamp(64px,19vw,96px)] leading-[0.9] wide:text-[clamp(64px,8vw,104px)] compact-land:text-[52px]">{APP_NAME}</h1>
+        <h1 className="font-serif text-[clamp(56px,16vw,84px)] leading-[0.95] tracking-[-0.02em] wide:text-[clamp(56px,7vw,92px)] compact-land:text-[44px]">{APP_NAME}</h1>
         <p className="mt-5 compact-land:mt-3 max-w-[17em] text-[17px] leading-[40px] text-mute">
           One page a day. <span className="marker text-ink">A timer</span> when you need focus.
         </p>
