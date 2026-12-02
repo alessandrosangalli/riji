@@ -19,6 +19,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ApkInstallerPlugin.class);
         registerPlugin(TimerAlarmPlugin.class);
+        registerPlugin(SilentAuthPlugin.class);
         super.onCreate(savedInstanceState);
     }
 

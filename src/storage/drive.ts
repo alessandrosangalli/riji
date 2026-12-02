@@ -4,6 +4,7 @@
  * Uses Google Identity Services (token model) + Drive REST via fetch. Scope is
  * `drive.file`, so the app can only see files it created itself, and no API key is needed.
  */
+import { registerPlugin } from '@capacitor/core'
 import { DRIVE_FILE_NAME, STORAGE_PREFIX } from '../config'
 import { GOOGLE_CLIENT_ID } from '../env'
 import { parseData, type AppData } from '../lib/schema'
@@ -14,6 +15,12 @@ const FILE_NAME = DRIVE_FILE_NAME
 const APP_TAG = `${STORAGE_PREFIX}-app`
 const TOKEN_KEY = `${STORAGE_PREFIX}.google.token`
 const FILE_KEY = `${STORAGE_PREFIX}.google.fileId`
+const ACCOUNT_KEY = `${STORAGE_PREFIX}.google.email`
+
+const SilentAuth = registerPlugin<{
+  authorize(options: { scope: string; email?: string }): Promise<{ accessToken: string }>
+  clearToken(options: { token: string }): Promise<void>
+}>('SilentAuth')
 
 export class AuthError extends Error {
   constructor() {
@@ -34,6 +41,13 @@ let token: Token | null = (() => {
 let fileId: string | null = (() => {
   try {
     return localStorage.getItem(FILE_KEY)
+  } catch {
+    return null
+  }
+})()
+let accountEmail: string | null = (() => {
+  try {
+    return localStorage.getItem(ACCOUNT_KEY)
   } catch {
     return null
   }
@@ -94,8 +108,7 @@ const setToken = (value: string, seconds: number) => {
 
 /**
  * Android: native Google sign-in (Credential Manager + AuthorizationClient). The web popup
- * flow is not allowed inside apps. `interactive: false` reuses the account already granted,
- * so an expired token is renewed without the user doing anything.
+ * flow is not allowed inside apps.
  */
 let nativeReady: Promise<void> | null = null
 const nativeSignIn = async (interactive: boolean) => {
@@ -110,33 +123,74 @@ const nativeSignIn = async (interactive: boolean) => {
   })
   const access = 'accessToken' in res.result ? res.result.accessToken?.token : undefined
   if (!access) throw new Error('Google did not return an access token')
+  const email = 'profile' in res.result ? res.result.profile?.email : undefined
+  if (email) {
+    accountEmail = email
+    remember(ACCOUNT_KEY, email)
+  }
   setToken(access, 55 * 60) // Google tokens last an hour
 }
 
-/** Renews the token without UI where the platform allows it (the Android app). */
+let silentPromise: Promise<void> | null = null
+/**
+ * Renews the token without UI where the platform allows it (the Android app).
+ * Calls Play Services' AuthorizationClient directly so Credential Manager's
+ * bottom sheet never appears; falls back to Credential Manager only if needed.
+ */
 export const silentSignIn = async () => {
   if (!isNative) throw new AuthError()
-  await nativeSignIn(false)
+  if (silentPromise) return silentPromise
+  silentPromise = (async () => {
+    try {
+      const { accessToken } = await SilentAuth.authorize({
+        scope: SCOPE,
+        ...(accountEmail ? { email: accountEmail } : {}),
+      })
+      setToken(accessToken, 55 * 60)
+      return
+    } catch {
+      // Fall back to Credential Manager (e.g. before an account is cached).
+    }
+    await nativeSignIn(false)
+  })().finally(() => {
+    silentPromise = null
+  })
+  return silentPromise
 }
 
 export const signOut = () => {
-  if (isNative)
+  if (isNative) {
+    if (token?.value) void SilentAuth.clearToken({ token: token.value }).catch(() => {})
     void import('@capgo/capacitor-social-login').then(({ SocialLogin }) => SocialLogin.logout({ provider: 'google' })).catch(() => {})
-  else if (token && window.google?.accounts?.oauth2) window.google.accounts.oauth2.revoke(token.value, () => {})
+  } else if (token && window.google?.accounts?.oauth2) {
+    window.google.accounts.oauth2.revoke(token.value, () => {})
+  }
   token = null
   fileId = null
+  accountEmail = null
   remember(TOKEN_KEY, null)
   remember(FILE_KEY, null)
+  remember(ACCOUNT_KEY, null)
 }
 
-const api = async (url: string, init: RequestInit = {}) => {
+const api = async (url: string, init: RequestInit = {}, retried = false): Promise<Response> => {
   if (!hasValidToken()) throw new AuthError()
+  const used = token!.value
   const headers = new Headers(init.headers)
-  headers.set('Authorization', `Bearer ${token!.value}`)
+  headers.set('Authorization', `Bearer ${used}`)
   const res = await fetch(url, { ...init, headers })
   if (res.status === 401) {
     token = null
     remember(TOKEN_KEY, null)
+    if (isNative && !retried) {
+      await SilentAuth.clearToken({ token: used }).catch(() => {})
+      try {
+        await silentSignIn()
+      } catch {
+        throw new AuthError()
+      }
+      return api(url, init, true)
+    }
     throw new AuthError()
   }
   return res
