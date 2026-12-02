@@ -5,17 +5,18 @@
 @import '@fontsource-variable/geist-mono';
 
 /*
- * A paper notebook: ruled lines, a red margin rule, ink, and a highlighter for what is live.
+ * A paper notebook: ruled lines, a vermilion margin & hanko seal, ink, and a highlighter for what is live.
  * Square corners everywhere.
  */
 :root {
   color-scheme: light dark;
   --paper: light-dark(#fbfaf6, #111110);
   --ink: light-dark(#1b1b1a, #ecebe6);
-  --mute: light-dark(#8d8a83, #7f7c76);
+  --mute: light-dark(#827e76, #85827b);
   --rule: light-dark(#e6e2d8, #262522);
-  --margin: light-dark(#e2a59b, #6e3a33);
-  --wash: light-dark(#f2f0ea, #1a1918);
+  --margin: light-dark(#de8a7c, #7a3b32);
+  --seal: light-dark(#c84b38, #d96452);
+  --wash: light-dark(#f2efe8, #1b1a18);
   --marker: light-dark(#f5d04a, #e3b82d);
   --danger: light-dark(#b23a26, #f0806a);
   --page-pad: 16px;
@@ -52,6 +53,7 @@
   --color-mute: var(--mute);
   --color-rule: var(--rule);
   --color-margin: var(--margin);
+  --color-seal: var(--seal);
   --color-wash: var(--wash);
   --color-marker: var(--marker);
   --color-on-marker: #1b1b1a;
@@ -71,6 +73,23 @@
     @apply bg-paper font-sans text-ink antialiased;
     -webkit-tap-highlight-color: transparent;
     overflow-x: clip;
+  }
+  /* Subtle tactile paper grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0.045;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    mix-blend-mode: multiply;
+  }
+  @media (prefers-color-scheme: dark) {
+    body::before {
+      opacity: 0.035;
+      mix-blend-mode: screen;
+    }
   }
   button {
     cursor: pointer;

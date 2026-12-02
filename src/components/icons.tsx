@@ -39,3 +39,12 @@ export const DotsIcon = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="19" cy="12" r="1.8" />
   </svg>
 )
+/** Vermilion hanko-style stamp featuring the geometric 日 ("day") mark. */
+export const HankoSeal = (p: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 32 36" fill="none" aria-hidden {...p}>
+    <rect x="1.25" y="1.25" width="29.5" height="33.5" stroke="currentColor" strokeWidth="2.5" />
+    <path d="M9 8.5h14v19H9z" stroke="currentColor" strokeWidth="2.6" />
+    <path d="M9 18h14" stroke="currentColor" strokeWidth="2.6" />
+  </svg>
+)
+

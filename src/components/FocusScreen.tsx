@@ -3,7 +3,7 @@ import { remainingMs } from '../lib/schedule'
 import { isNative } from '../platform'
 import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
-import { ChevronDownIcon } from './icons'
+import { ChevronDownIcon, HankoSeal } from './icons'
 
 /** Full-screen countdown, like a single notebook page. Also shows "Done." once a timer finishes. */
 export const FocusScreen = () => {
@@ -24,22 +24,28 @@ export const FocusScreen = () => {
         <button aria-label="Minimise" className="-ml-2.5 grid size-11 compact-land:size-9 place-items-center hover:text-ink" onClick={() => actions.openFocus(false)}>
           <ChevronDownIcon className="size-6" />
         </button>
-        <span>{isDone ? 'done' : run.paused ? 'paused' : 'focus'}</span>
+        <span className="flex items-center gap-1.5">
+          {!isDone && !run.paused && <span aria-hidden className="size-1.5 bg-seal" />}
+          {isDone ? 'done' : run.paused ? 'paused' : 'focus'}
+        </span>
       </div>
 
       <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-between gap-6 wide:grid wide:max-w-[960px] wide:grid-cols-[minmax(0,1.25fr)_minmax(240px,0.85fr)] wide:items-center wide:gap-10 lg:gap-16">
         <div className="flex flex-1 flex-col justify-center wide:flex-none">
-          <h2 className="font-serif text-[clamp(32px,9vw,44px)] leading-[1.05] wide:text-[clamp(28px,4vw,48px)] compact-land:text-[26px]">
+          <h2 className="font-serif italic text-[clamp(32px,9vw,44px)] leading-[1.05] wide:text-[clamp(28px,4vw,48px)] compact-land:text-[26px]">
             <span className={isDone ? 'line-through decoration-1' : ''}>{isDone ? finished?.title : title}</span>
           </h2>
 
-          <p
-            className={`tabular mt-10 font-mono text-[clamp(72px,24vw,120px)] leading-none font-light tracking-[-0.04em] wide:mt-6 wide:text-[clamp(60px,10vw,128px)] compact-land:mt-3 compact-land:text-[clamp(48px,15vh,84px)] ${
-              run?.paused ? 'opacity-35' : ''
-            }`}
-          >
-            {isDone ? <span className="font-serif tracking-normal italic">Done.</span> : formatCountdown(left)}
-          </p>
+          <div className="mt-10 flex items-center justify-between gap-4 wide:mt-6 compact-land:mt-3">
+            <p
+              className={`tabular font-mono text-[clamp(72px,24vw,120px)] leading-none font-light tracking-[-0.04em] wide:text-[clamp(60px,10vw,128px)] compact-land:text-[clamp(48px,15vh,84px)] ${
+                run?.paused ? 'opacity-35' : ''
+              }`}
+            >
+              {isDone ? <span className="font-serif tracking-normal italic">Done.</span> : formatCountdown(left)}
+            </p>
+            {isDone && <HankoSeal className="h-14 w-12 shrink-0 text-seal -rotate-6 opacity-90 compact-land:h-10 compact-land:w-9" />}
+          </div>
 
           <div className="mt-6 compact-land:mt-3 h-[3px] bg-rule">
             <div className="h-full bg-marker" style={{ width: `${elapsed * 100}%` }} />

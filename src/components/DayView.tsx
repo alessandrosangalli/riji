@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { DOW, DOW_LONG, MONTHS, addDays, dayKey, formatMonthDay, parseDayKey, todayKey, weekStart } from '../lib/date'
 import { instancesFor, isDaySkipped, isDone, isSkipped, progressFor } from '../lib/schedule'
 import { actions, useStore } from '../store'
-import { ChevronLeftIcon, ChevronRightIcon, DotsIcon, PlusIcon } from './icons'
+import { ChevronLeftIcon, ChevronRightIcon, DotsIcon, HankoSeal, PlusIcon } from './icons'
 import { SyncBadge } from './SyncBadge'
 import { TaskRow } from './TaskRow'
 
@@ -16,6 +16,7 @@ export const DayView = () => {
   const visible = list.filter(({ task }) => !isSkipped(data, task.id, day))
   const { done, total } = progressFor(data, date)
   const dayOff = isDaySkipped(data, day)
+  const dayComplete = !dayOff && total > 0 && done === total
   const touch = useRef<{ x: number; y: number } | null>(null)
   const hasUpdate = useStore((s) => !!s.update)
   const overlayOpen = useStore((s) => !!s.editing || s.settingsOpen || s.focusOpen)
@@ -56,12 +57,15 @@ export const DayView = () => {
           </button>
         )
       )}
+      <span aria-hidden className="ml-auto tracking-[0.15em] text-seal/70 select-none">
+        日记
+      </span>
     </div>
   )
 
   return (
     <main
-      className={`mx-auto w-full max-w-[1160px] px-page ${
+      className={`relative mx-auto w-full max-w-[1160px] px-page ${
         hasUpdate ? 'pt-4 compact-land:pt-2' : 'pt-[calc(env(safe-area-inset-top)+24px)] compact-land:pt-[calc(env(safe-area-inset-top)+12px)]'
       } pb-36 wide:grid wide:grid-cols-[clamp(228px,32vw,288px)_minmax(0,1fr)] wide:items-start wide:gap-8 wide:pb-24 lg:grid-cols-[308px_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[340px_minmax(0,1fr)] xl:gap-14`}
       onTouchStart={(e) => {
@@ -76,13 +80,21 @@ export const DayView = () => {
         if (Math.abs(dx) > 70 && Math.abs(t.clientY - start.y) < 45) actions.shiftDay(dx < 0 ? 1 : -1)
       }}
     >
+      {/* Notebook ribbon bookmark marking today's page */}
+      {day === today && !hasUpdate && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed top-0 right-[max(var(--page-pad),env(safe-area-inset-right))] z-20 h-6 w-3 bg-seal [clip-path:polygon(0_0,100%_0,100%_100%,50%_72%,0_100%)] compact-land:h-4"
+        />
+      )}
+
       <div className="wide:sticky wide:top-[calc(env(safe-area-inset-top)+24px)] compact-land:top-[calc(env(safe-area-inset-top)+12px)]">
         <header>
           <div className="flex h-10 compact-land:h-8 items-center justify-between font-mono text-[12px] text-mute">
             <div className="flex items-center gap-3">
               <span>{formatMonthDay(date)}</span>
               {day !== today && (
-                <button className="text-ink underline decoration-margin underline-offset-4" onClick={() => actions.selectDay(today)}>
+                <button className="text-ink underline decoration-seal underline-offset-4" onClick={() => actions.selectDay(today)}>
                   Today
                 </button>
               )}
@@ -93,10 +105,11 @@ export const DayView = () => {
             </button>
           </div>
           <div className="flex items-end justify-between gap-4">
-            <h1 className="font-serif text-[clamp(52px,15vw,76px)] leading-[0.9] tracking-[-0.01em] wide:text-[clamp(36px,4.8vw,64px)] compact-land:text-[34px]">
+            <h1 className="font-serif italic text-[clamp(52px,15vw,76px)] leading-[0.9] tracking-[-0.01em] wide:text-[clamp(36px,4.8vw,64px)] compact-land:text-[34px]">
               {DOW_LONG[date.getDay()]}
             </h1>
-            <p className="tabular pb-2 compact-land:pb-1 font-mono text-[13px] whitespace-nowrap text-mute" aria-label={dayOff ? 'Day skipped' : `${done} of ${total} done`}>
+            <p className="tabular flex items-center gap-2 pb-2 compact-land:pb-1 font-mono text-[13px] whitespace-nowrap text-mute" aria-label={dayOff ? 'Day skipped' : `${done} of ${total} done`}>
+              {dayComplete && <HankoSeal className="h-4 w-3.5 text-seal -rotate-6" />}
               {dayOff ? 'day off' : (
                 <>
                   <span className="text-ink">{done}</span> / {total}
@@ -201,7 +214,7 @@ const WeekStrip = ({ selected }: { selected: Date }) => {
               className={`relative flex flex-col items-center gap-1 py-2.5 compact-land:gap-0.5 compact-land:py-1.5 transition-colors ${sel ? 'bg-ink text-paper' : 'hover:bg-wash'}`}
             >
               <small className={`font-mono text-[11px] wide:text-[10px] lg:text-[11px] ${sel ? 'opacity-60' : 'text-mute'}`}>{DOW[d.getDay()]}</small>
-              <b className={`tabular text-[17px] wide:text-[15px] lg:text-[17px] compact-land:text-[14px] font-medium ${!sel && key === today ? 'underline decoration-margin decoration-2 underline-offset-4' : ''}`}>
+              <b className={`tabular text-[17px] wide:text-[15px] lg:text-[17px] compact-land:text-[14px] font-medium ${!sel && key === today ? 'underline decoration-seal decoration-2 underline-offset-4' : ''}`}>
                 {d.getDate()}
               </b>
               <i
