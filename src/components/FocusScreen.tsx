@@ -1,5 +1,6 @@
 import { formatCountdown } from '../lib/date'
 import { remainingMs } from '../lib/schedule'
+import { isNative } from '../platform'
 import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
 import { ChevronDownIcon } from './icons'
@@ -82,7 +83,7 @@ export const FocusScreen = () => {
 
           {!isDone && (
             <div className="flex items-center justify-between gap-3 text-[13px] text-mute">
-              <span>Chimes at the end, even with the screen locked.</span>
+              <span>{isNative ? 'Chimes at the end, even with the screen locked.' : 'Chimes at the end.'}</span>
               <button className="shrink-0 py-2 pl-3 underline underline-offset-4 hover:text-ink" onClick={actions.cancelTimer}>
                 Cancel
               </button>

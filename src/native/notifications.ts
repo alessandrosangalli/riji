@@ -67,6 +67,8 @@ export const syncReminders = async (data: AppData) => {
 export const scheduleTimerEnd = (ms: number, title: string) =>
   inOrder(async () => {
     await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] })
+    await LocalNotifications.removeDeliveredNotificationsById({ ids: [TIMER_ID] }).catch(() => {})
+    if (ms <= 0) return
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -75,6 +77,7 @@ export const scheduleTimerEnd = (ms: number, title: string) =>
           title,
           body: 'Done. Time is up.',
           smallIcon: 'ic_stat_riji',
+          sound: 'chime.wav',
           schedule: { at: new Date(Date.now() + ms), allowWhileIdle: true },
         },
       ],

@@ -15,10 +15,12 @@ export const useTimerWatcher = () => {
     if (!run.paused) void keepScreenOn(true)
     const check = () => {
       if (timerExpired(useStore.getState().data, Date.now())) {
-        const ringing = alarmArmed() // the alarm track rings the chime itself
+        const ringing = alarmArmed() // on Android, the scheduled notification chimes and vibrates
         actions.finishTimer()
-        if (!ringing) beep()
-        vibrate()
+        if (!ringing) {
+          beep()
+          vibrate()
+        }
       }
     }
     check()

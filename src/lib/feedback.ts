@@ -17,7 +17,7 @@ export const beep = () => {
   if (!ctx) return
   try {
     const t0 = ctx.currentTime
-    // same three tones as src/assets/chime.mp3
+    // same three tones as android/app/src/main/res/raw/chime.wav
     ;[0, 0.3, 0.6].forEach((offset) => {
       const gain = ctx!.createGain()
       const osc = ctx!.createOscillator()

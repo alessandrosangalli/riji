@@ -3,8 +3,9 @@
  * mirrored to one JSON file in the user's Drive (last write wins, by `updatedAt`).
  */
 import { DRIVE_FILE_NAME } from './config'
-import { disarmAlarm } from './lib/alarm'
+import { armAlarm, disarmAlarm } from './lib/alarm'
 import { driveConfigured } from './env'
+import { remainingMs } from './lib/schedule'
 import { sampleData } from './lib/seed'
 import { emptyData, type AppData } from './lib/schema'
 import { isNative } from './platform'
@@ -76,7 +77,13 @@ const reconcile = async () => {
     const local = useStore.getState().data
     if (remote && remote.updatedAt >= local.updatedAt) {
       syncedAt = remote.updatedAt
-      if (!remote.run) disarmAlarm()
+      if (remote.run && !remote.run.paused) {
+        const left = remainingMs(remote.run, Date.now())
+        if (left > 0) armAlarm(left, remote.tasks.find((t) => t.id === remote.run!.taskId)?.title ?? '')
+        else disarmAlarm()
+      } else {
+        disarmAlarm()
+      }
       useStore.setState({ data: remote })
       saveLocalData(remote)
       setSync('saved')

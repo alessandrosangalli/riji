@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { armAlarm, disarmAlarm, setAlarmHandlers } from './lib/alarm'
+import { armAlarm, disarmAlarm } from './lib/alarm'
 import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
 import { postpone, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './lib/schedule'
 import { emptyData, type AppData, type Task } from './lib/schema'
@@ -157,7 +157,7 @@ export const actions = {
     const run = data.run
     if (!run) return
     const title = data.tasks.find((t) => t.id === run.taskId)?.title ?? ''
-    // when the countdown ran out, the alarm track is ringing the chime: let it play
+    // when the countdown ran out, let the scheduled Android notification ring
     if (remainingMs(run, Date.now()) > 0) disarmAlarm()
     mutate((d) => ({ ...setDone(d, run.taskId, run.date, true), run: null }))
     set({ finished: { title }, focusOpen: true })
@@ -187,29 +187,13 @@ export const actions = {
 /** Whether the running timer has reached zero at `now`. */
 export const timerExpired = (data: AppData, now: number) => !!data.run && !data.run.paused && remainingMs(data.run, now) <= 0
 
-/** Points the alarm track at the current state of the timer. Call from a tap handler. */
+/** Schedules or cancels the native timer-end notification to match the current timer state. */
 const rearm = () => {
   const { data } = get()
   const run = data.run
   if (!run || run.paused) return disarmAlarm()
   armAlarm(remainingMs(run, Date.now()), data.tasks.find((t) => t.id === run.taskId)?.title ?? '')
 }
-
-setAlarmHandlers({
-  // the chime finished playing; the watcher may already have marked the task done
-  onEnded: () => {
-    if (timerExpired(get().data, Date.now())) actions.finishTimer()
-    disarmAlarm()
-  },
-  onPause: () => {
-    const run = get().data.run
-    if (run && !run.paused) actions.togglePause()
-  },
-  onPlay: () => {
-    const run = get().data.run
-    if (run?.paused) actions.togglePause()
-  },
-})
 
 /** Cancels the running timer, quietly, when it belongs to what is being skipped. */
 const stopTimerIf = (match: (run: NonNullable<AppData['run']>) => boolean) => {

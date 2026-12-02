@@ -1,5 +1,7 @@
 /** Android-only wiring: notifications, reminders kept in step with the tasks, back button. */
 import { App } from '@capacitor/app'
+import { armAlarm } from '../lib/alarm'
+import { remainingMs } from '../lib/schedule'
 import { actions, useStore } from '../store'
 import { setupNotifications, syncReminders } from './notifications'
 import { checkForUpdate } from './updater'
@@ -22,6 +24,12 @@ export const startNative = async () => {
   } catch (err) {
     console.error('notifications unavailable', err)
     return
+  }
+
+  const { data } = useStore.getState()
+  if (data.run && !data.run.paused) {
+    const left = remainingMs(data.run, Date.now())
+    if (left > 0) armAlarm(left, data.tasks.find((t) => t.id === data.run!.taskId)?.title ?? '')
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined
