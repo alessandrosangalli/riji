@@ -6,26 +6,26 @@ import { chooseMode } from '../sync'
 export const Welcome = () => {
   const [error, setError] = useState('')
   return (
-    <main className="mx-auto flex min-h-svh max-w-[560px] flex-col px-[max(6vw,20px)] pt-[calc(env(safe-area-inset-top)+28px)] pb-[calc(env(safe-area-inset-bottom)+28px)]">
+    <main className="mx-auto flex min-h-svh w-full max-w-[560px] flex-col px-page pt-[calc(env(safe-area-inset-top)+28px)] pb-[calc(env(safe-area-inset-bottom)+28px)] wide:grid wide:max-w-[960px] wide:grid-cols-[1.25fr_1fr] wide:items-center wide:gap-10 lg:gap-16 compact-land:py-4">
       {/* a notebook cover: ruled page with the red margin */}
-      <div className="relative flex flex-1 flex-col justify-center border-y border-rule bg-[repeating-linear-gradient(transparent_0_39px,var(--rule)_39px_40px)] py-10 pl-14 before:absolute before:inset-y-0 before:left-8 before:w-px before:bg-margin">
-        <h1 className="font-serif text-[clamp(64px,19vw,96px)] leading-[0.9]">{APP_NAME}</h1>
-        <p className="mt-5 max-w-[17em] text-[17px] leading-[40px] text-mute">
+      <div className="relative flex flex-1 flex-col justify-center border-y border-rule bg-[repeating-linear-gradient(transparent_0_39px,var(--rule)_39px_40px)] py-10 pl-14 before:absolute before:inset-y-0 before:left-8 before:w-px before:bg-margin wide:min-h-[340px] compact-land:min-h-0 compact-land:py-6">
+        <h1 className="font-serif text-[clamp(64px,19vw,96px)] leading-[0.9] wide:text-[clamp(64px,8vw,104px)] compact-land:text-[52px]">{APP_NAME}</h1>
+        <p className="mt-5 compact-land:mt-3 max-w-[17em] text-[17px] leading-[40px] text-mute">
           One page a day. <span className="marker text-ink">A timer</span> when you need focus.
         </p>
       </div>
 
-      <div className="mt-8 space-y-2">
+      <div className="mt-8 space-y-2.5 wide:mt-0">
         {driveConfigured && (
           <button
-            className="h-14 w-full bg-ink font-medium text-paper"
+            className="h-14 compact-land:h-12 w-full bg-ink font-medium text-paper transition-opacity hover:opacity-90"
             onClick={() => chooseMode('google').catch(() => setError('Could not sign in with Google.'))}
           >
             Continue with Google
           </button>
         )}
         <button
-          className={`h-14 w-full font-medium ${driveConfigured ? 'border border-ink' : 'bg-ink text-paper'}`}
+          className={`h-14 compact-land:h-12 w-full font-medium transition-colors ${driveConfigured ? 'border border-ink hover:bg-wash' : 'bg-ink text-paper hover:opacity-90'}`}
           onClick={() => void chooseMode('local')}
         >
           Use without an account

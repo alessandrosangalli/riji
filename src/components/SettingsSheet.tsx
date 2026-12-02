@@ -53,7 +53,12 @@ export const SettingsSheet = () => {
 
   return (
     <Sheet onClose={close} label="Settings">
-      <h2 className="font-serif text-[32px] leading-none">Settings</h2>
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-serif text-[32px] leading-none">Settings</h2>
+        <button type="button" className="py-2 text-[15px] text-mute underline-offset-4 hover:text-ink hover:underline" onClick={close}>
+          Close
+        </button>
+      </div>
       <p className="mt-2 mb-5 text-[15px] text-mute">
         {mode === 'google'
           ? `Saved to your Google Drive as ${DRIVE_FILE_NAME}.${sync === 'needs-auth' ? ' Session expired.' : ''}`

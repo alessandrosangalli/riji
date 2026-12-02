@@ -22,6 +22,16 @@ export const ChevronDownIcon = (p: SVGProps<SVGSVGElement>) => (
     <path d="m6 9 6 6 6-6" />
   </svg>
 )
+export const ChevronLeftIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} strokeWidth={2.2} aria-hidden {...p}>
+    <path d="m15 6-6 6 6 6" />
+  </svg>
+)
+export const ChevronRightIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} strokeWidth={2.2} aria-hidden {...p}>
+    <path d="m9 6 6 6-6 6" />
+  </svg>
+)
 export const DotsIcon = (p: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden {...p}>
     <circle cx="5" cy="12" r="1.8" />

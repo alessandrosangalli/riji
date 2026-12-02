@@ -7,7 +7,7 @@ export const UpdateBar = () => {
   if (!update) return null
   const busy = update.progress !== null
   return (
-    <div className="mx-auto flex max-w-[560px] items-center gap-3 border-b border-rule px-[max(5vw,16px)] pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5 font-mono text-[12px]">
+    <div className="mx-auto flex w-full max-w-[1160px] items-center gap-3 border-b border-rule px-page pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5 font-mono text-[12px]">
       <span className="flex-1 text-mute">
         {update.error ?? (busy ? `Downloading ${update.version}… ${Math.round((update.progress ?? 0) * 100)}%` : `Riji ${update.version} is available`)}
       </span>

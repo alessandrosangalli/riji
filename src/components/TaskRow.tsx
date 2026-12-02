@@ -16,10 +16,10 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
   const isTimer = task.mode === 'timer'
 
   return (
-    <div className="relative grid min-h-16 grid-cols-[60px_minmax(0,1fr)_auto] items-center border-b border-rule">
+    <div className="relative grid min-h-16 grid-cols-[60px_minmax(0,1fr)_auto] items-center border-b border-rule transition-colors hover:bg-wash/50 lg:grid-cols-[72px_minmax(0,1fr)_auto]">
       <span className={`tabular font-mono text-[13px] whitespace-nowrap ${live ? 'text-ink' : 'text-mute'}`}>{rule.time || '—'}</span>
 
-      <button className="flex flex-col py-3 pr-3 pl-4 text-left" onClick={() => actions.openEditor(task)}>
+      <button className="flex flex-col py-3 pr-3 pl-4 text-left lg:pl-5" onClick={() => actions.openEditor(task)}>
         <span
           className={`text-[17px] leading-snug [overflow-wrap:anywhere] ${done ? 'text-mute line-through decoration-ink/60' : ''}`}
         >
@@ -70,7 +70,7 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
       )}
 
       {live && (
-        <div className="absolute right-0 -bottom-px left-[60px] h-px">
+        <div className="absolute right-0 -bottom-px left-[60px] h-px lg:left-[72px]">
           <i className="block h-full bg-ink" style={{ width: `${(1 - left / run.total) * 100}%` }} />
         </div>
       )}

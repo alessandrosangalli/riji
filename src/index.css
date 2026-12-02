@@ -18,6 +18,32 @@
   --wash: light-dark(#f2f0ea, #1a1918);
   --marker: light-dark(#f5d04a, #e3b82d);
   --danger: light-dark(#b23a26, #f0806a);
+  --page-pad: 16px;
+}
+
+@media (min-width: 600px) and (orientation: landscape), (min-width: 768px) {
+  :root {
+    --page-pad: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --page-pad: 40px;
+  }
+}
+
+/* Two-column notebook layout: tablets/desktop (>= 768px) and phones rotated horizontally */
+@custom-variant wide {
+  @media (min-width: 768px), (min-width: 600px) and (orientation: landscape) {
+    @slot;
+  }
+}
+/* Compact landscape: phones held horizontally where vertical height is tight */
+@custom-variant compact-land {
+  @media (max-height: 540px) and (orientation: landscape) {
+    @slot;
+  }
 }
 
 @theme inline {
@@ -55,6 +81,12 @@
   }
 }
 
+/* Safe-area-aware horizontal padding that scales smoothly from phone to desktop. */
+@utility px-page {
+  padding-left: max(var(--page-pad), env(safe-area-inset-left));
+  padding-right: max(var(--page-pad), env(safe-area-inset-right));
+}
+
 /* A highlighter stroke behind text, like a marker in a notebook. */
 @utility marker {
   background: linear-gradient(transparent 38%, color-mix(in srgb, var(--marker) 70%, transparent) 38%, color-mix(in srgb, var(--marker) 70%, transparent) 92%, transparent 92%);
@@ -85,6 +117,16 @@
 }
 @utility animate-sheet {
   animation: sheet-up 0.2s ease-out;
+}
+
+@keyframes dialog-in {
+  from {
+    transform: translateY(10px) scale(0.985);
+    opacity: 0;
+  }
+}
+@utility animate-dialog {
+  animation: dialog-in 0.18s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

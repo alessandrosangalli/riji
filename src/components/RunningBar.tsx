@@ -20,9 +20,9 @@ export const RunningBar = () => {
       <div className="h-[3px] bg-paper/15">
         <div className="h-full bg-marker" style={{ width: `${(1 - left / run.total) * 100}%` }} />
       </div>
-      <div className="mx-auto flex h-16 max-w-[560px] items-center gap-3 px-[max(5vw,16px)]">
+      <div className="mx-auto flex h-16 compact-land:h-12 w-full max-w-[1160px] items-center gap-3 px-page">
         <span className="flex-1 truncate">{title}</span>
-        <b className="tabular font-mono text-lg font-normal">{run.paused ? 'paused' : formatCountdown(left)}</b>
+        <b className="tabular font-mono text-lg compact-land:text-base font-normal">{run.paused ? 'paused' : formatCountdown(left)}</b>
       </div>
     </button>
   )

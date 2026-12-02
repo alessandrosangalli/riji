@@ -152,12 +152,14 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
         />
 
         <div className="space-y-2">
-          <Segmented value={d.mode} onChange={(mode) => patch({ mode })} options={[['timer', 'Timer'], ['check', 'Checkbox']]} />
-          <Segmented
-            value={d.once ? 'once' : d.untilDone ? 'until' : 'repeat'}
-            onChange={(v) => patch({ once: v === 'once', untilDone: v === 'until' })}
-            options={[['repeat', 'Repeats'], ['until', 'Until done'], ['once', 'One day']]}
-          />
+          <div className="grid gap-2 wide:grid-cols-[2fr_3fr]">
+            <Segmented value={d.mode} onChange={(mode) => patch({ mode })} options={[['timer', 'Timer'], ['check', 'Checkbox']]} />
+            <Segmented
+              value={d.once ? 'once' : d.untilDone ? 'until' : 'repeat'}
+              onChange={(v) => patch({ once: v === 'once', untilDone: v === 'until' })}
+              options={[['repeat', 'Repeats'], ['until', 'Until done'], ['once', 'One day']]}
+            />
+          </div>
           {d.untilDone && (
             <p className="pt-1 text-[13px] text-mute">Shows on these days until you check it off once. Then it is gone.</p>
           )}
