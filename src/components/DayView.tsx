@@ -67,7 +67,7 @@ export const DayView = () => {
     <main
       className={`relative mx-auto w-full max-w-[1160px] px-page ${
         hasUpdate ? 'pt-4 compact-land:pt-2' : 'pt-[calc(env(safe-area-inset-top)+24px)] compact-land:pt-[calc(env(safe-area-inset-top)+12px)]'
-      } pb-36 wide:grid wide:grid-cols-[clamp(228px,32vw,288px)_minmax(0,1fr)] wide:items-start wide:gap-8 wide:pb-24 lg:grid-cols-[308px_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[340px_minmax(0,1fr)] xl:gap-14`}
+      } pb-[calc(9rem+env(safe-area-inset-bottom))] wide:grid wide:grid-cols-[clamp(228px,32vw,288px)_minmax(0,1fr)] wide:items-start wide:gap-8 wide:pb-[calc(6rem+env(safe-area-inset-bottom))] lg:grid-cols-[308px_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[340px_minmax(0,1fr)] xl:gap-14`}
       onTouchStart={(e) => {
         const t = e.touches[0]
         if (t) touch.current = { x: t.clientX, y: t.clientY }

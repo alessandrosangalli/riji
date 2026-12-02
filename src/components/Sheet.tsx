@@ -15,7 +15,7 @@ export const Sheet = ({ onClose, label, children }: { onClose: () => void; label
 
   return (
     <div
-      className="fixed inset-0 z-20 flex items-end justify-center wide:items-center wide:p-6 compact-land:p-3"
+      className="fixed inset-0 z-20 flex items-end justify-center wide:items-center wide:p-6 compact-land:px-[max(12px,env(safe-area-inset-left))] compact-land:pt-[calc(env(safe-area-inset-top)+12px)] compact-land:pb-[calc(env(safe-area-inset-bottom)+12px)]"
       role="dialog"
       aria-modal
       aria-label={label}

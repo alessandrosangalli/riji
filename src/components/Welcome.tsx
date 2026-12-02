@@ -7,7 +7,7 @@ import { HankoSeal } from './icons'
 export const Welcome = () => {
   const [error, setError] = useState('')
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-[560px] flex-col px-page pt-[calc(env(safe-area-inset-top)+28px)] pb-[calc(env(safe-area-inset-bottom)+28px)] wide:grid wide:max-w-[960px] wide:grid-cols-[1.25fr_1fr] wide:items-center wide:gap-10 lg:gap-16 compact-land:py-4">
+    <main className="mx-auto flex min-h-svh w-full max-w-[560px] flex-col px-page pt-[calc(env(safe-area-inset-top)+28px)] pb-[calc(env(safe-area-inset-bottom)+28px)] wide:grid wide:max-w-[960px] wide:grid-cols-[1.25fr_1fr] wide:items-center wide:gap-10 lg:gap-16 compact-land:pt-[calc(env(safe-area-inset-top)+16px)] compact-land:pb-[calc(env(safe-area-inset-bottom)+16px)]">
       {/* a notebook cover: ruled page with the vermilion margin and hanko seal */}
       <div className="relative flex flex-1 flex-col justify-center border-y border-rule bg-[repeating-linear-gradient(transparent_0_39px,var(--rule)_39px_40px)] py-10 pl-14 pr-4 before:absolute before:inset-y-0 before:left-8 before:w-px before:bg-margin wide:min-h-[340px] compact-land:min-h-0 compact-land:py-6">
         <HankoSeal className="absolute top-4 right-4 h-8 w-7 text-seal opacity-90 compact-land:h-6 compact-land:w-5" />
