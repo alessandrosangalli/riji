@@ -1,0 +1,165 @@
+package io.github.alessandrosangalli.riji;
+
+import android.Manifest;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.AssetFileDescriptor;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.VibrationAttributes;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Fires when a focus timer ends: plays res/raw/chime.wav directly on the Android ALARM audio
+ * stream (so it rings even on vibrate/silent, with the screen locked, or with the app in the
+ * foreground), vibrates, and posts a silent heads-up notification.
+ */
+public class TimerAlarmReceiver extends BroadcastReceiver {
+
+    static final String EXTRA_TITLE = "title";
+    static final String CHANNEL_ID = "timer_alert";
+    static final int NOTIFICATION_ID = 2;
+
+    private static final long[] VIBRATION_PATTERN = { 0, 300, 150, 300, 150, 500 };
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        String title = intent.getStringExtra(EXTRA_TITLE);
+        if (title == null || title.isEmpty()) {
+            title = "Riji";
+        }
+
+        PendingResult pending = goAsync();
+        PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        PowerManager.WakeLock wakeLock = pm != null ? pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "riji:timer_alarm") : null;
+        if (wakeLock != null) {
+            wakeLock.acquire(5000L);
+        }
+
+        AudioAttributes alarmAttrs = new AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build();
+
+        vibrate(context, alarmAttrs);
+        postSilentNotification(context, title);
+        playChime(context, alarmAttrs, wakeLock, pending);
+    }
+
+    private void playChime(Context context, AudioAttributes attrs, PowerManager.WakeLock wakeLock, PendingResult pending) {
+        AtomicBoolean done = new AtomicBoolean(false);
+        MediaPlayer player = new MediaPlayer();
+        Runnable finish = () -> {
+            if (!done.compareAndSet(false, true)) return;
+            try {
+                player.release();
+            } catch (Exception ignored) {}
+            if (wakeLock != null && wakeLock.isHeld()) {
+                try {
+                    wakeLock.release();
+                } catch (Exception ignored) {}
+            }
+            pending.finish();
+        };
+
+        try (AssetFileDescriptor afd = context.getResources().openRawResourceFd(R.raw.chime)) {
+            if (afd == null) {
+                finish.run();
+                return;
+            }
+            player.setAudioAttributes(attrs);
+            player.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            player.setOnCompletionListener((mp) -> finish.run());
+            player.setOnErrorListener((mp, what, extra) -> {
+                finish.run();
+                return true;
+            });
+            player.prepare();
+            player.start();
+            // Safety net in case OnCompletionListener never fires
+            new Handler(Looper.getMainLooper()).postDelayed(finish, 4000L);
+        } catch (Exception e) {
+            finish.run();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void vibrate(Context context, AudioAttributes attrs) {
+        try {
+            Vibrator vibrator;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                VibratorManager vm = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
+                vibrator = vm != null ? vm.getDefaultVibrator() : null;
+            } else {
+                vibrator = (Vibrator) context.getSystemService(Context.VIBRATOR_SERVICE);
+            }
+            if (vibrator == null || !vibrator.hasVibrator()) return;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                VibrationEffect effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, -1);
+                vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                VibrationEffect effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, -1);
+                vibrator.vibrate(effect, attrs);
+            } else {
+                vibrator.vibrate(VIBRATION_PATTERN, -1, attrs);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void postSilentNotification(Context context, String title) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return;
+        }
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Timer", NotificationManager.IMPORTANCE_HIGH);
+            channel.setDescription("When a focus timer ends");
+            channel.setSound(null, null);
+            channel.enableVibration(false);
+            channel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+            nm.createNotificationChannel(channel);
+        }
+
+        Intent launch = new Intent(context, MainActivity.class);
+        launch.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent contentIntent = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID,
+            launch,
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_riji)
+            .setContentTitle(title)
+            .setContentText("Done. Time is up.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(true)
+            .setSilent(true)
+            .setContentIntent(contentIntent);
+
+        nm.notify(NOTIFICATION_ID, builder.build());
+    }
+}

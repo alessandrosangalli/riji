@@ -19,17 +19,17 @@ export const startNative = async () => {
     else void App.minimizeApp()
   })
 
+  const { data } = useStore.getState()
+  if (data.run && !data.run.paused) {
+    const left = remainingMs(data.run, Date.now())
+    if (left > 0) armAlarm(left, data.tasks.find((t) => t.id === data.run!.taskId)?.title ?? '')
+  }
+
   try {
     await setupNotifications()
   } catch (err) {
     console.error('notifications unavailable', err)
     return
-  }
-
-  const { data } = useStore.getState()
-  if (data.run && !data.run.paused) {
-    const left = remainingMs(data.run, Date.now())
-    if (left > 0) armAlarm(left, data.tasks.find((t) => t.id === data.run!.taskId)?.title ?? '')
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined

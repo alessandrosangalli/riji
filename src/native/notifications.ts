@@ -1,17 +1,20 @@
 /**
- * Android notifications, scheduled on the phone itself: they fire with the app closed,
- * the screen locked, after a reboot and offline.
+ * Android reminders and timer alarm, scheduled on the phone itself: they fire with the app
+ * closed, the screen locked, and offline.
  *
  * - reminders: one notification per task per day for the next weeks, minus skipped days
- * - timer: the end of the running focus timer
- *
- * Both channels play res/raw/chime.wav (the same three tones as the web app).
+ * - timer: exact AlarmManager.setAlarmClock alarm that plays res/raw/chime.wav on USAGE_ALARM
+ *   and vibrates, so it rings even on vibrate/silent or while the app is in the foreground
  */
+import { registerPlugin } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { FIRST_REMINDER_ID, remindersFor } from '../lib/reminders'
 import type { AppData } from '../lib/schema'
 
-const TIMER_ID = 1
+const TimerAlarm = registerPlugin<{
+  schedule(options: { at: number; title: string }): Promise<void>
+  cancel(): Promise<void>
+}>('TimerAlarm')
 
 /** Timer schedule/cancel calls run in order, so a quick start-then-cancel can't race. */
 let queue: Promise<unknown> = Promise.resolve()
@@ -27,15 +30,6 @@ export const setupNotifications = async () => {
     name: 'Reminders',
     description: 'When a task is about to start',
     importance: 4,
-    sound: 'chime.wav',
-    vibration: true,
-    visibility: 1,
-  })
-  await LocalNotifications.createChannel({
-    id: 'timer',
-    name: 'Timer',
-    description: 'When a focus timer ends',
-    importance: 5,
     sound: 'chime.wav',
     vibration: true,
     visibility: 1,
@@ -66,23 +60,8 @@ export const syncReminders = async (data: AppData) => {
 
 export const scheduleTimerEnd = (ms: number, title: string) =>
   inOrder(async () => {
-    await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] })
-    await LocalNotifications.removeDeliveredNotificationsById({ ids: [TIMER_ID] }).catch(() => {})
-    if (ms <= 0) return
-    await LocalNotifications.schedule({
-      notifications: [
-        {
-          id: TIMER_ID,
-          channelId: 'timer',
-          title,
-          body: 'Done. Time is up.',
-          smallIcon: 'ic_stat_riji',
-          sound: 'chime.wav',
-          schedule: { at: new Date(Date.now() + ms), allowWhileIdle: true },
-        },
-      ],
-    })
+    if (ms <= 0) return TimerAlarm.cancel()
+    await TimerAlarm.schedule({ at: Date.now() + ms, title })
   })
 
-export const cancelTimerEnd = () =>
-  inOrder(() => LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] })).catch(() => {})
+export const cancelTimerEnd = () => inOrder(() => TimerAlarm.cancel()).catch(() => {})
