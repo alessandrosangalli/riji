@@ -84,7 +84,7 @@ export const DayView = () => {
       {day === today && !hasUpdate && (
         <div
           aria-hidden
-          className="pointer-events-none fixed top-0 right-[max(var(--page-pad),env(safe-area-inset-right))] z-20 h-6 w-3 bg-seal [clip-path:polygon(0_0,100%_0,100%_100%,50%_72%,0_100%)] compact-land:h-4"
+          className="pointer-events-none absolute top-[env(safe-area-inset-top)] right-[calc(max(var(--page-pad),env(safe-area-inset-right))+40px)] z-10 h-6 w-3 bg-seal [clip-path:polygon(0_0,100%_0,100%_100%,50%_72%,0_100%)] compact-land:h-4"
         />
       )}
 
