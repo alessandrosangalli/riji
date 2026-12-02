@@ -66,6 +66,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+@utility conflict-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--danger) 32%, transparent),
+    color-mix(in srgb, var(--danger) 32%, transparent) 3px,
+    color-mix(in srgb, var(--marker) 30%, transparent) 3px,
+    color-mix(in srgb, var(--marker) 30%, transparent) 6px
+  );
+  border: 1.5px solid var(--danger);
+}
+
 @keyframes sheet-up {
   from {
     transform: translateY(32px);

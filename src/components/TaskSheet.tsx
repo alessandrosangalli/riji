@@ -3,9 +3,11 @@ import { DOW, WEEK_ORDER, formatMonthDay, parseDayKey, todayKey } from '../lib/d
 import { POSTPONE_OPTIONS, isSkipped, postponedKey, ruleFor } from '../lib/schedule'
 import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
 import { isDateRule, type DateRule, type Task } from '../lib/schema'
+import { DEFAULT_DURATION_MIN, clampDuration } from '../lib/weekFit'
 import { isNative } from '../platform'
 import { actions, useStore } from '../store'
 import { Sheet } from './Sheet'
+import { WeekFitPreview } from './WeekFitPreview'
 
 type Slot = { days: number[]; time: string; min: string }
 type Draft = {
@@ -22,6 +24,7 @@ type Draft = {
   remind: number | null
 }
 
+const DEFAULT_MIN = String(DEFAULT_DURATION_MIN)
 const newId = () => crypto.randomUUID().slice(0, 8)
 
 const toDraft = (task: Task | 'new', dayKey: string): Draft => {
@@ -33,8 +36,8 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       mode: 'timer',
       once: false,
       untilDone: false,
-      slots: [{ days: [dow], time: '', min: '30' }],
-      one: { date: dayKey, time: '', min: '30' },
+      slots: [{ days: [dow], time: '', min: DEFAULT_MIN }],
+      one: { date: dayKey, time: '', min: DEFAULT_MIN },
       extra: [],
       remind: 0,
     }
@@ -50,13 +53,11 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
     slots: once
       ? [{ days: [dow], time: first.time, min: String(first.min) }]
       : task.rules.flatMap((r) => (isDateRule(r) ? [] : [{ days: [...r.days], time: r.time, min: String(r.min) }])),
-    one: once ? { date: first.date, time: first.time, min: String(first.min) } : { date: dayKey, time: '', min: '30' },
+    one: once ? { date: first.date, time: first.time, min: String(first.min) } : { date: dayKey, time: '', min: DEFAULT_MIN },
     extra: once ? [] : task.rules.filter(isDateRule),
     remind: remindOf(task),
   }
 }
-
-const minutes = (v: string) => Math.min(1440, Math.max(1, Math.round(Number(v)) || 30))
 
 const Segmented = <T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) => (
   <div className="grid auto-cols-fr grid-flow-col border border-rule">
@@ -87,7 +88,6 @@ export const TaskSheet = () => {
 const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
   const [d, setD] = useState(initial)
   const [error, setError] = useState('')
-  const isTimer = d.mode === 'timer'
   const patch = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
   const patchSlot = (i: number, p: Partial<Slot>) => setD((x) => ({ ...x, slots: x.slots.map((s, j) => (j === i ? { ...s, ...p } : s)) }))
 
@@ -112,9 +112,9 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
     let rules: Task['rules']
     if (d.once) {
       if (!d.one.date) return setError('Pick a date.')
-      rules = [{ date: d.one.date, time: d.one.time, min: minutes(d.one.min) }]
+      rules = [{ date: d.one.date, time: d.one.time, min: clampDuration(d.one.min) }]
     } else {
-      rules = d.slots.filter((s) => s.days.length).map((s) => ({ days: [...s.days].sort(), time: s.time, min: minutes(s.min) }))
+      rules = d.slots.filter((s) => s.days.length).map((s) => ({ days: [...s.days].sort(), time: s.time, min: clampDuration(s.min) }))
       if (!rules.length) return setError('Pick at least one day.')
       rules.push(...d.extra)
     }
@@ -174,12 +174,10 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
                 Time
                 <input type="time" className={field} value={d.one.time} onChange={(e) => patch({ one: { ...d.one, time: e.target.value } })} />
               </label>
-              {isTimer && (
-                <label className={labelCls}>
-                  Minutes
-                  <input type="number" inputMode="numeric" min={1} className={field} value={d.one.min} onChange={(e) => patch({ one: { ...d.one, min: e.target.value } })} />
-                </label>
-              )}
+              <label className={labelCls}>
+                Minutes
+                <input type="number" inputMode="numeric" min={1} className={field} value={d.one.min} onChange={(e) => patch({ one: { ...d.one, min: e.target.value } })} />
+              </label>
             </div>
           ) : (
             d.slots.map((s, i) => (
@@ -202,12 +200,10 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
                     Time
                     <input type="time" className={field} value={s.time} onChange={(e) => patchSlot(i, { time: e.target.value })} />
                   </label>
-                  {isTimer && (
-                    <label className={labelCls}>
-                      Minutes
-                      <input type="number" inputMode="numeric" min={1} className={field} value={s.min} onChange={(e) => patchSlot(i, { min: e.target.value })} />
-                    </label>
-                  )}
+                  <label className={labelCls}>
+                    Minutes
+                    <input type="number" inputMode="numeric" min={1} className={field} value={s.min} onChange={(e) => patchSlot(i, { min: e.target.value })} />
+                  </label>
                   {d.slots.length > 1 && (
                     <button
                       type="button"
@@ -226,12 +222,14 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
             <button
               type="button"
               className="h-11 w-full border border-dashed border-mute/60 text-[15px] text-mute hover:border-ink hover:text-ink"
-              onClick={() => patch({ slots: [...d.slots, { days: [], time: '', min: d.slots.at(-1)?.min ?? '30' }] })}
+              onClick={() => patch({ slots: [...d.slots, { days: [], time: '', min: d.slots.at(-1)?.min ?? DEFAULT_MIN }] })}
             >
               + Another time on other days
             </button>
           )}
         </div>
+
+        <WeekFitPreview draft={d} />
 
         {isNative && (
           <div className="mt-6">
