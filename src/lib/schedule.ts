@@ -123,7 +123,7 @@ export const postpone = (data: AppData, taskId: string, from: string, to: string
   const task = data.tasks.find((t) => t.id === taskId)
   const rule = task && ruleFor(task, new Date(`${from}T12:00`))
   if (!task || !rule || to <= from) return data
-  const moved = { date: to, time: rule.time, min: rule.min }
+  const moved = { date: to, time: rule.time, min: rule.min, ...(rule.sec ? { sec: rule.sec } : {}) }
   const rules = [
     ...task.rules.filter((r) => !(isDateRule(r) && r.date >= from && r.date <= to)),
     moved,

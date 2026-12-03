@@ -8,6 +8,7 @@ export type DraftSlot = {
   days: number[]
   time: string
   min: string | number
+  sec?: string | number
 }
 
 export type WeekFitDraft = {
@@ -15,7 +16,7 @@ export type WeekFitDraft = {
   title: string
   once: boolean
   slots: DraftSlot[]
-  one: { date: string; time: string; min: string | number }
+  one: { date: string; time: string; min: string | number; sec?: string | number }
 }
 
 export type FitBlock = {
@@ -82,11 +83,13 @@ export const formatTimeMin = (total: number): string => {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
-/** Normalizes a duration input to [1, 1440], defaulting to 15 minutes. */
-export const clampDuration = (raw: string | number): number => {
-  const n = Math.round(Number(raw))
-  if (!Number.isFinite(n) || n <= 0) return DEFAULT_DURATION_MIN
-  return Math.min(1440, n)
+/** Normalizes a duration input to [1, 1440] minutes, defaulting to 15 minutes. */
+export const clampDuration = (raw: string | number, rawSec?: string | number): number => {
+  const m = Math.max(0, Math.floor(Number(raw) || 0))
+  const s = Math.max(0, Math.floor(Number(rawSec) || 0))
+  const totalSec = m * 60 + s
+  if (!Number.isFinite(totalSec) || totalSec <= 0) return DEFAULT_DURATION_MIN
+  return Math.min(1440, Math.max(1, Math.ceil(totalSec / 60)))
 }
 
 /**
@@ -135,7 +138,7 @@ export const computeWeekFit = (data: AppData, draft: WeekFitDraft): WeekFitResul
       if (!rule || !rule.time) continue
       const start = parseTimeMin(rule.time)
       if (start === null) continue
-      const end = Math.min(24 * 60, start + clampDuration(rule.min))
+      const end = Math.min(24 * 60, start + clampDuration(rule.min, rule.sec))
       if (end <= start) continue
       col.existing.push({ task, start, end })
     }
@@ -146,7 +149,7 @@ export const computeWeekFit = (data: AppData, draft: WeekFitDraft): WeekFitResul
   if (isOnce) {
     const start = parseTimeMin(draft.one.time)
     if (start !== null && ISO_DATE.test(draft.one.date)) {
-      const end = Math.min(24 * 60, start + clampDuration(draft.one.min))
+      const end = Math.min(24 * 60, start + clampDuration(draft.one.min, draft.one.sec))
       const col = columns.find((c) => c.dateKey === draft.one.date)
       if (col && end > start) {
         hasTimedDraft = true
@@ -157,7 +160,7 @@ export const computeWeekFit = (data: AppData, draft: WeekFitDraft): WeekFitResul
     for (const slot of draft.slots) {
       const start = parseTimeMin(slot.time)
       if (start === null || !slot.days.length) continue
-      const end = Math.min(24 * 60, start + clampDuration(slot.min))
+      const end = Math.min(24 * 60, start + clampDuration(slot.min, slot.sec))
       if (end <= start) continue
       for (const dow of slot.days) {
         const col = columns.find((c) => c.dow === dow)

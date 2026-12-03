@@ -11,8 +11,17 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { FIRST_REMINDER_ID, remindersFor } from '../lib/reminders'
 import type { AppData } from '../lib/schema'
 
+export type NativeAlarmCue = {
+  at: number
+  title: string
+  body: string
+  sound: string
+  isFinal?: boolean
+}
+
 const TimerAlarm = registerPlugin<{
-  schedule(options: { at: number; title: string }): Promise<void>
+  schedule(options: { at: number; title: string; body?: string; sound?: string; isFinal?: boolean }): Promise<void>
+  scheduleMany(options: { cues: NativeAlarmCue[] }): Promise<void>
   cancel(): Promise<void>
 }>('TimerAlarm')
 
@@ -62,6 +71,13 @@ export const scheduleTimerEnd = (ms: number, title: string) =>
   inOrder(async () => {
     if (ms <= 0) return TimerAlarm.cancel()
     await TimerAlarm.schedule({ at: Date.now() + ms, title })
+  })
+
+export const scheduleTimerCues = (cues: NativeAlarmCue[]) =>
+  inOrder(async () => {
+    const future = cues.filter((c) => c.at > Date.now())
+    if (!future.length) return TimerAlarm.cancel()
+    await TimerAlarm.scheduleMany({ cues: future })
   })
 
 export const cancelTimerEnd = () => inOrder(() => TimerAlarm.cancel()).catch(() => {})

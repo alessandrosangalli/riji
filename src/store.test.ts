@@ -55,6 +55,61 @@ describe('timer', () => {
     expect(useStore.getState().data.run).toBeNull()
     expect(useStore.getState().data.done[KEY]?.music).toBe(1)
   })
+
+  it('starts a standard timer with seconds precision', () => {
+    actions.saveTask({
+      id: 'plank',
+      title: 'Plank',
+      mode: 'timer',
+      rules: [{ days: [1], time: '09:00', min: 1, sec: 30 }],
+    })
+    actions.startTimer('plank', KEY)
+    expect(run().total).toBe(90_000)
+    expect(left()).toBe(90_000)
+  })
+
+  it('starts a rounds timer, skips through phases, and checks off on the last phase', () => {
+    actions.saveTask({
+      id: 'boxing',
+      title: 'Boxing',
+      mode: 'rounds',
+      rules: [{ days: [1], time: '10:00', min: 3 }],
+      interval: { workSec: 60, restSec: 30, rounds: 2, prepSec: 10, warnSec: 10 },
+    })
+    actions.startTimer('boxing', KEY)
+    expect(run().kind).toBe('rounds')
+    expect(run().total).toBe(160_000)
+
+    // Skip prep (10s) -> round 1 (150s left)
+    actions.skipPhase()
+    expect(left()).toBe(150_000)
+
+    // Skip round 1 (60s) -> rest (90s left)
+    actions.skipPhase()
+    expect(left()).toBe(90_000)
+
+    // Skip rest (30s) -> round 2 (60s left)
+    actions.skipPhase()
+    expect(left()).toBe(60_000)
+
+    // Skip final round -> finishes & checks off task
+    actions.skipPhase()
+    expect(useStore.getState().data.run).toBeNull()
+    expect(useStore.getState().data.done[KEY]?.boxing).toBe(1)
+  })
+
+  it('starts a pomodoro timer using its interval config', () => {
+    actions.saveTask({
+      id: 'deep',
+      title: 'Deep work',
+      mode: 'pomodoro',
+      rules: [{ days: [1], time: '14:00', min: 55 }],
+      interval: { workSec: 1500, restSec: 300, rounds: 2 },
+    })
+    actions.startTimer('deep', KEY)
+    expect(run().kind).toBe('pomodoro')
+    expect(run().total).toBe(3300_000)
+  })
 })
 
 describe('import', () => {

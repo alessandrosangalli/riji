@@ -3,7 +3,7 @@
  * mirrored to one JSON file in the user's Drive (last write wins, by `updatedAt`).
  */
 import { DRIVE_FILE_NAME } from './config'
-import { armAlarm, disarmAlarm } from './lib/alarm'
+import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { driveConfigured } from './env'
 import { remainingMs } from './lib/schedule'
 import { sampleData } from './lib/seed'
@@ -79,7 +79,7 @@ const reconcile = async () => {
       syncedAt = remote.updatedAt
       if (remote.run && !remote.run.paused) {
         const left = remainingMs(remote.run, Date.now())
-        if (left > 0) armAlarm(left, remote.tasks.find((t) => t.id === remote.run!.taskId)?.title ?? '')
+        if (left > 0) armRunAlarms(remote.run, remote.tasks.find((t) => t.id === remote.run!.taskId)?.title ?? '')
         else disarmAlarm()
       } else {
         disarmAlarm()

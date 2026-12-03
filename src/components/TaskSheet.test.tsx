@@ -159,4 +159,60 @@ describe('TaskSheet + WeekFitPreview', () => {
     expect(panel.textContent).toContain('Thu 3')
     expect(panel.textContent).toContain('Study software development')
   })
+
+  it('saves a Rounds task with a preset and computes schedule minutes automatically', async () => {
+    useStore.setState({ editing: 'new' })
+    await renderSheet()
+
+    await setInputValue(host.querySelector('#task-title') as HTMLInputElement, 'Shadow boxing')
+    await click(findButton('Rounds')!)
+    await click(findButton('HIIT 40s/20s')!)
+
+    const form = host.querySelector('form')!
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+
+    const saved = useStore.getState().data.tasks.find((t) => t.title === 'Shadow boxing')
+    expect(saved).toBeDefined()
+    expect(saved!.mode).toBe('rounds')
+    expect(saved!.interval).toEqual({ workSec: 40, restSec: 20, rounds: 8, prepSec: 10, warnSec: 10 })
+    // 10 + 8*40 + 7*20 = 470s -> ceil(470/60) = 8 min
+    expect(saved!.rules[0]!.min).toBe(8)
+  })
+
+  it('saves a Pomodoro task with default preset and a Timer task with seconds', async () => {
+    useStore.setState({ editing: 'new' })
+    await renderSheet()
+
+    await setInputValue(host.querySelector('#task-title') as HTMLInputElement, 'Write spec')
+    await click(findButton('Pomodoro')!)
+
+    const form = host.querySelector('form')!
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+
+    const pomo = useStore.getState().data.tasks.find((t) => t.title === 'Write spec')
+    expect(pomo?.mode).toBe('pomodoro')
+    expect(pomo?.interval).toEqual({ workSec: 1500, restSec: 300, rounds: 4 })
+    expect(pomo?.rules[0]!.min).toBe(115)
+
+    // Standard timer with seconds
+    await act(async () => {
+      actions.openEditor('new')
+    })
+    await setInputValue(host.querySelector('#task-title') as HTMLInputElement, 'Plank')
+    const numInputs = host.querySelectorAll('input[type="number"]')
+    await setInputValue(numInputs[0] as HTMLInputElement, '1')
+    await setInputValue(numInputs[1] as HTMLInputElement, '30')
+
+    await act(async () => {
+      host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+
+    const plank = useStore.getState().data.tasks.find((t) => t.title === 'Plank')
+    expect(plank?.mode).toBe('timer')
+    expect(plank?.rules[0]).toMatchObject({ min: 1, sec: 30 })
+  })
 })

@@ -1,29 +1,52 @@
 /**
- * End-of-timer alarm for the Android app, scheduled as a native local notification so it
- * chimes and vibrates on time even with the screen locked or the app closed.
+ * Timer alarms for the Android app, scheduled as exact native AlarmManager cues so every
+ * round transition, warning, pomodoro break, and finish chimes and vibrates on time even
+ * with the screen locked or the app closed.
  *
- * On the web this is a no-op; the open tab plays the chime via Web Audio (feedback.ts).
+ * On the web this is a no-op; the open tab plays cues via Web Audio (feedback.ts).
  */
-import { cancelTimerEnd, scheduleTimerEnd } from '../native/notifications'
+import { buildCues } from './interval'
+import type { Run } from './schema'
+import { cancelTimerEnd, scheduleTimerCues, type NativeAlarmCue } from '../native/notifications'
 import { isNative } from '../platform'
 
 let armed = false
 
-/** Schedules (or reschedules) the timer-end notification `ms` from now. */
-export const armAlarm = (ms: number, title: string) => {
-  if (!isNative || ms <= 0) return
+/** Schedules (or reschedules) all remaining native cues for `run`. */
+export const armRunAlarms = (run: Run, title: string) => {
+  if (!isNative) return
+  if (run.paused) {
+    disarmAlarm()
+    return
+  }
+  const startEpoch = run.end - run.total
+  const now = Date.now()
+  const cues: NativeAlarmCue[] = buildCues(run.kind ?? 'timer', run.total, run.interval)
+    .map((c) => ({
+      at: startEpoch + c.atMs,
+      title,
+      body: c.body,
+      sound: c.sound,
+      isFinal: !!c.isFinal,
+    }))
+    .filter((c) => c.at > now)
+
+  if (!cues.length) {
+    disarmAlarm()
+    return
+  }
   armed = true
-  void scheduleTimerEnd(ms, title).catch(() => {
+  void scheduleTimerCues(cues).catch(() => {
     armed = false
   })
 }
 
-/** Cancels any pending timer-end notification (pause, cancel, early finish). */
+/** Cancels any pending timer alarms (pause, cancel, early finish). */
 export const disarmAlarm = () => {
   armed = false
   if (!isNative) return
   void cancelTimerEnd()
 }
 
-/** True when a native notification is scheduled to ring the chime, so the page should not beep itself. */
+/** True when native alarms are scheduled to ring the cues, so the WebView should not double-play. */
 export const alarmArmed = () => isNative && armed

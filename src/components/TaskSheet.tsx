@@ -1,15 +1,34 @@
 import { useState, type FormEvent } from 'react'
 import { DOW, WEEK_ORDER, formatMonthDay, parseDayKey, todayKey } from '../lib/date'
+import {
+  clampSec,
+  defaultIntervalFor,
+  formatDurationShort,
+  intervalTotalMin,
+  intervalTotalSec,
+  normalizeMinSec,
+  presetsFor,
+  type IntervalKind,
+} from '../lib/interval'
 import { POSTPONE_OPTIONS, isSkipped, postponedKey, ruleFor } from '../lib/schedule'
 import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
-import { isDateRule, type DateRule, type Task } from '../lib/schema'
-import { DEFAULT_DURATION_MIN, clampDuration } from '../lib/weekFit'
+import { isDateRule, isIntervalMode, type DateRule, type IntervalConfig, type Task } from '../lib/schema'
+import { DEFAULT_DURATION_MIN } from '../lib/weekFit'
 import { isNative } from '../platform'
 import { actions, useStore } from '../store'
 import { Sheet } from './Sheet'
 import { WeekFitPreview } from './WeekFitPreview'
 
-type Slot = { days: number[]; time: string; min: string }
+type Slot = { days: number[]; time: string; min: string; sec: string }
+type IntervalDraft = {
+  workMin: string
+  workSec: string
+  restMin: string
+  restSec: string
+  rounds: string
+  prepSec: string
+  warnSec: string
+}
 type Draft = {
   id: string | null
   title: string
@@ -18,7 +37,8 @@ type Draft = {
   untilDone: boolean
   completedOn?: string
   slots: Slot[]
-  one: { date: string; time: string; min: string }
+  one: { date: string; time: string; min: string; sec: string }
+  interval: IntervalDraft
   /** one-off dates of a repeating task (e.g. postponed occurrences), kept as they are */
   extra: DateRule[]
   remind: number | null
@@ -26,6 +46,37 @@ type Draft = {
 
 const DEFAULT_MIN = String(DEFAULT_DURATION_MIN)
 const newId = () => crypto.randomUUID().slice(0, 8)
+
+const toIntervalDraft = (cfg: IntervalConfig): IntervalDraft => ({
+  workMin: String(Math.floor(cfg.workSec / 60)),
+  workSec: String(cfg.workSec % 60),
+  restMin: String(Math.floor(cfg.restSec / 60)),
+  restSec: String(cfg.restSec % 60),
+  rounds: String(cfg.rounds),
+  prepSec: String(cfg.prepSec ?? 0),
+  warnSec: String(cfg.warnSec ?? 0),
+})
+
+const fromIntervalDraft = (kind: IntervalKind, d: IntervalDraft): IntervalConfig => {
+  const def = defaultIntervalFor(kind)
+  const workSec = clampSec(d.workMin, d.workSec, 1, 86400, def.workSec)
+  const restSec = clampSec(d.restMin, d.restSec, 0, 86400, def.restSec)
+  const rawRounds = Math.floor(Number(d.rounds))
+  const rounds = Number.isFinite(rawRounds) && rawRounds >= 1 ? Math.min(99, rawRounds) : def.rounds
+  if (kind === 'pomodoro') return { workSec, restSec, rounds }
+  const rawPrep = Math.floor(Number(d.prepSec))
+  const prepSec = Number.isFinite(rawPrep) && rawPrep >= 0 ? Math.min(300, rawPrep) : (def.prepSec ?? 10)
+  const rawWarn = Math.floor(Number(d.warnSec))
+  const warnSec = Number.isFinite(rawWarn) && rawWarn >= 0 ? Math.min(300, rawWarn) : (def.warnSec ?? 10)
+  return { workSec, restSec, rounds, prepSec, warnSec }
+}
+
+const sameConfig = (a: IntervalConfig, b: IntervalConfig) =>
+  a.workSec === b.workSec &&
+  a.restSec === b.restSec &&
+  a.rounds === b.rounds &&
+  (a.prepSec ?? 0) === (b.prepSec ?? 0) &&
+  (a.warnSec ?? 0) === (b.warnSec ?? 0)
 
 const toDraft = (task: Task | 'new', dayKey: string): Draft => {
   const dow = parseDayKey(dayKey).getDay()
@@ -36,13 +87,17 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       mode: 'timer',
       once: false,
       untilDone: false,
-      slots: [{ days: [dow], time: '', min: DEFAULT_MIN }],
-      one: { date: dayKey, time: '', min: DEFAULT_MIN },
+      slots: [{ days: [dow], time: '', min: DEFAULT_MIN, sec: '' }],
+      one: { date: dayKey, time: '', min: DEFAULT_MIN, sec: '' },
+      interval: toIntervalDraft(defaultIntervalFor('rounds')),
       extra: [],
       remind: 0,
     }
   const first = task.rules[0]!
   const once = isDateRule(first)
+  const intervalCfg = isIntervalMode(task.mode)
+    ? (task.interval ?? defaultIntervalFor(task.mode))
+    : defaultIntervalFor('rounds')
   return {
     id: task.id,
     title: task.title,
@@ -51,23 +106,38 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
     untilDone: !!task.untilDone && !once,
     completedOn: task.completedOn,
     slots: once
-      ? [{ days: [dow], time: first.time, min: String(first.min) }]
-      : task.rules.flatMap((r) => (isDateRule(r) ? [] : [{ days: [...r.days], time: r.time, min: String(r.min) }])),
-    one: once ? { date: first.date, time: first.time, min: String(first.min) } : { date: dayKey, time: '', min: DEFAULT_MIN },
+      ? [{ days: [dow], time: first.time, min: String(first.min), sec: first.sec ? String(first.sec) : '' }]
+      : task.rules.flatMap((r) =>
+          isDateRule(r) ? [] : [{ days: [...r.days], time: r.time, min: String(r.min), sec: r.sec ? String(r.sec) : '' }],
+        ),
+    one: once
+      ? { date: first.date, time: first.time, min: String(first.min), sec: first.sec ? String(first.sec) : '' }
+      : { date: dayKey, time: '', min: DEFAULT_MIN, sec: '' },
+    interval: toIntervalDraft(intervalCfg),
     extra: once ? [] : task.rules.filter(isDateRule),
     remind: remindOf(task),
   }
 }
 
-const Segmented = <T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) => (
-  <div className="grid auto-cols-fr grid-flow-col border border-rule">
+const Segmented = <T extends string>({
+  value,
+  options,
+  onChange,
+  cols,
+}: {
+  value: T
+  options: [T, string][]
+  onChange: (v: T) => void
+  cols?: string
+}) => (
+  <div className={`grid border border-rule ${cols ?? 'auto-cols-fr grid-flow-col'}`}>
     {options.map(([v, label]) => (
       <button
         key={v}
         type="button"
         aria-pressed={value === v}
         onClick={() => onChange(v)}
-        className={`h-11 text-[15px] transition-colors ${value === v ? 'bg-ink text-paper' : 'text-mute hover:text-ink'}`}
+        className={`h-11 text-[14px] transition-colors ${value === v ? 'bg-ink text-paper' : 'text-mute hover:text-ink'}`}
       >
         {label}
       </button>
@@ -76,7 +146,8 @@ const Segmented = <T extends string>({ value, options, onChange }: { value: T; o
 )
 
 const field = 'h-11 w-full border-b border-rule bg-transparent font-mono text-[15px] text-ink outline-none focus:border-ink'
-const labelCls = 'flex flex-[1_1_110px] flex-col font-mono text-[11px] text-mute'
+const labelCls = 'flex flex-[1_1_96px] flex-col font-mono text-[11px] text-mute'
+const smallLabelCls = 'flex flex-[1_1_64px] flex-col font-mono text-[11px] text-mute'
 
 export const TaskSheet = () => {
   const editing = useStore((s) => s.editing)
@@ -89,7 +160,17 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
   const [d, setD] = useState(initial)
   const [error, setError] = useState('')
   const patch = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }))
-  const patchSlot = (i: number, p: Partial<Slot>) => setD((x) => ({ ...x, slots: x.slots.map((s, j) => (j === i ? { ...s, ...p } : s)) }))
+  const patchSlot = (i: number, p: Partial<Slot>) =>
+    setD((x) => ({ ...x, slots: x.slots.map((s, j) => (j === i ? { ...s, ...p } : s)) }))
+  const patchInterval = (p: Partial<IntervalDraft>) => setD((x) => ({ ...x, interval: { ...x.interval, ...p } }))
+
+  const switchMode = (mode: Task['mode']) => {
+    if (isIntervalMode(mode) && mode !== d.mode) {
+      patch({ mode, interval: toIntervalDraft(defaultIntervalFor(mode)) })
+    } else {
+      patch({ mode })
+    }
+  }
 
   /** A weekday belongs to one slot only, so a task never shows twice on the same day. */
   const toggleDay = (i: number, dow: number) =>
@@ -105,6 +186,19 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
       }
     })
 
+  const intervalKind = isIntervalMode(d.mode) ? d.mode : null
+  const resolvedInterval = intervalKind ? fromIntervalDraft(intervalKind, d.interval) : null
+  const intervalMinStr = resolvedInterval ? String(intervalTotalMin(resolvedInterval)) : null
+
+  /** For WeekFitPreview, reflect the computed total duration when in rounds/pomodoro mode. */
+  const weekFitDraft = intervalMinStr
+    ? {
+        ...d,
+        one: { ...d.one, min: intervalMinStr, sec: '' },
+        slots: d.slots.map((s) => ({ ...s, min: intervalMinStr, sec: '' })),
+      }
+    : d
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const title = d.title.trim()
@@ -112,9 +206,20 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
     let rules: Task['rules']
     if (d.once) {
       if (!d.one.date) return setError('Pick a date.')
-      rules = [{ date: d.one.date, time: d.one.time, min: clampDuration(d.one.min) }]
+      if (resolvedInterval) {
+        rules = [{ date: d.one.date, time: d.one.time, min: intervalTotalMin(resolvedInterval) }]
+      } else {
+        const { min, sec } = normalizeMinSec(d.one.min, d.one.sec)
+        rules = [{ date: d.one.date, time: d.one.time, min, ...(sec ? { sec } : {}) }]
+      }
     } else {
-      rules = d.slots.filter((s) => s.days.length).map((s) => ({ days: [...s.days].sort(), time: s.time, min: clampDuration(s.min) }))
+      rules = d.slots
+        .filter((s) => s.days.length)
+        .map((s) => {
+          if (resolvedInterval) return { days: [...s.days].sort(), time: s.time, min: intervalTotalMin(resolvedInterval) }
+          const { min, sec } = normalizeMinSec(s.min, s.sec)
+          return { days: [...s.days].sort(), time: s.time, min, ...(sec ? { sec } : {}) }
+        })
       if (!rules.length) return setError('Pick at least one day.')
       rules.push(...d.extra)
     }
@@ -124,6 +229,7 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
       title,
       mode: d.mode,
       rules,
+      ...(resolvedInterval ? { interval: resolvedInterval } : {}),
       remind: d.remind,
       ...(until ? { untilDone: true, ...(d.completedOn ? { completedOn: d.completedOn } : {}) } : {}),
     })
@@ -152,18 +258,169 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
         />
 
         <div className="space-y-2">
-          <div className="grid gap-2 wide:grid-cols-[2fr_3fr]">
-            <Segmented value={d.mode} onChange={(mode) => patch({ mode })} options={[['timer', 'Timer'], ['check', 'Checkbox']]} />
-            <Segmented
-              value={d.once ? 'once' : d.untilDone ? 'until' : 'repeat'}
-              onChange={(v) => patch({ once: v === 'once', untilDone: v === 'until' })}
-              options={[['repeat', 'Repeats'], ['until', 'Until done'], ['once', 'One day']]}
-            />
-          </div>
+          <Segmented
+            value={d.mode}
+            onChange={switchMode}
+            cols="grid-cols-2 sm:grid-cols-4"
+            options={[
+              ['timer', 'Timer'],
+              ['rounds', 'Rounds'],
+              ['pomodoro', 'Pomodoro'],
+              ['check', 'Checkbox'],
+            ]}
+          />
+          <Segmented
+            value={d.once ? 'once' : d.untilDone ? 'until' : 'repeat'}
+            onChange={(v) => patch({ once: v === 'once', untilDone: v === 'until' })}
+            options={[
+              ['repeat', 'Repeats'],
+              ['until', 'Until done'],
+              ['once', 'One day'],
+            ]}
+          />
           {d.untilDone && (
             <p className="pt-1 text-[13px] text-mute">Shows on these days until you check it off once. Then it is gone.</p>
           )}
         </div>
+
+        {intervalKind && resolvedInterval && (
+          <div className="mt-5 border border-rule p-3 space-y-4">
+            <div className="flex flex-wrap gap-1.5">
+              {presetsFor(intervalKind).map((p) => {
+                const active = sameConfig(resolvedInterval, p.config)
+                return (
+                  <button
+                    key={p.label}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => patch({ interval: toIntervalDraft(p.config) })}
+                    className={`h-8 border px-2.5 font-mono text-[12px] transition-colors ${
+                      active ? 'border-ink bg-ink text-paper' : 'border-rule text-mute hover:border-ink hover:text-ink'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] text-mute">{intervalKind === 'rounds' ? 'Round' : 'Focus'}</span>
+                <div className="flex gap-2">
+                  <label className={smallLabelCls}>
+                    min
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={1440}
+                      aria-label={intervalKind === 'rounds' ? 'Round minutes' : 'Focus minutes'}
+                      className={field}
+                      value={d.interval.workMin}
+                      onChange={(e) => patchInterval({ workMin: e.target.value })}
+                    />
+                  </label>
+                  <label className={smallLabelCls}>
+                    sec
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={59}
+                      aria-label={intervalKind === 'rounds' ? 'Round seconds' : 'Focus seconds'}
+                      className={field}
+                      value={d.interval.workSec}
+                      onChange={(e) => patchInterval({ workSec: e.target.value })}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] text-mute">{intervalKind === 'rounds' ? 'Rest' : 'Break'}</span>
+                <div className="flex gap-2">
+                  <label className={smallLabelCls}>
+                    min
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={1440}
+                      aria-label={intervalKind === 'rounds' ? 'Rest minutes' : 'Break minutes'}
+                      className={field}
+                      value={d.interval.restMin}
+                      onChange={(e) => patchInterval({ restMin: e.target.value })}
+                    />
+                  </label>
+                  <label className={smallLabelCls}>
+                    sec
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={59}
+                      aria-label={intervalKind === 'rounds' ? 'Rest seconds' : 'Break seconds'}
+                      className={field}
+                      value={d.interval.restSec}
+                      onChange={(e) => patchInterval({ restSec: e.target.value })}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <span className="font-mono text-[11px] text-mute">{intervalKind === 'rounds' ? 'Rounds' : 'Cycles'}</span>
+                <label className={smallLabelCls}>
+                  count
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={99}
+                    aria-label={intervalKind === 'rounds' ? 'Rounds count' : 'Cycles count'}
+                    className={field}
+                    value={d.interval.rounds}
+                    onChange={(e) => patchInterval({ rounds: e.target.value })}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {intervalKind === 'rounds' && (
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <label className={labelCls}>
+                  Prep (sec, 0 = off)
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={300}
+                    className={field}
+                    value={d.interval.prepSec}
+                    onChange={(e) => patchInterval({ prepSec: e.target.value })}
+                  />
+                </label>
+                <label className={labelCls}>
+                  Warning before end (sec)
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={300}
+                    className={field}
+                    value={d.interval.warnSec}
+                    onChange={(e) => patchInterval({ warnSec: e.target.value })}
+                  />
+                </label>
+              </div>
+            )}
+
+            <p className="tabular font-mono text-[12px] text-mute">
+              Total {formatDurationShort(intervalTotalSec(resolvedInterval))} · automatic transitions
+            </p>
+          </div>
+        )}
 
         <div className="mt-6 space-y-3">
           {d.once ? (
@@ -176,10 +433,34 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
                 Time
                 <input type="time" className={field} value={d.one.time} onChange={(e) => patch({ one: { ...d.one, time: e.target.value } })} />
               </label>
-              <label className={labelCls}>
-                Minutes
-                <input type="number" inputMode="numeric" min={1} className={field} value={d.one.min} onChange={(e) => patch({ one: { ...d.one, min: e.target.value } })} />
-              </label>
+              {!intervalKind && (
+                <>
+                  <label className={smallLabelCls}>
+                    Minutes
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      className={field}
+                      value={d.one.min}
+                      onChange={(e) => patch({ one: { ...d.one, min: e.target.value } })}
+                    />
+                  </label>
+                  <label className={smallLabelCls}>
+                    Seconds
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={59}
+                      placeholder="0"
+                      className={field}
+                      value={d.one.sec}
+                      onChange={(e) => patch({ one: { ...d.one, sec: e.target.value } })}
+                    />
+                  </label>
+                </>
+              )}
             </div>
           ) : (
             d.slots.map((s, i) => (
@@ -202,10 +483,34 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
                     Time
                     <input type="time" className={field} value={s.time} onChange={(e) => patchSlot(i, { time: e.target.value })} />
                   </label>
-                  <label className={labelCls}>
-                    Minutes
-                    <input type="number" inputMode="numeric" min={1} className={field} value={s.min} onChange={(e) => patchSlot(i, { min: e.target.value })} />
-                  </label>
+                  {!intervalKind && (
+                    <>
+                      <label className={smallLabelCls}>
+                        Minutes
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          className={field}
+                          value={s.min}
+                          onChange={(e) => patchSlot(i, { min: e.target.value })}
+                        />
+                      </label>
+                      <label className={smallLabelCls}>
+                        Seconds
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={59}
+                          placeholder="0"
+                          className={field}
+                          value={s.sec}
+                          onChange={(e) => patchSlot(i, { sec: e.target.value })}
+                        />
+                      </label>
+                    </>
+                  )}
                   {d.slots.length > 1 && (
                     <button
                       type="button"
@@ -224,14 +529,14 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
             <button
               type="button"
               className="h-11 w-full border border-dashed border-mute/60 text-[15px] text-mute hover:border-ink hover:text-ink"
-              onClick={() => patch({ slots: [...d.slots, { days: [], time: '', min: d.slots.at(-1)?.min ?? DEFAULT_MIN }] })}
+              onClick={() => patch({ slots: [...d.slots, { days: [], time: '', min: d.slots.at(-1)?.min ?? DEFAULT_MIN, sec: d.slots.at(-1)?.sec ?? '' }] })}
             >
               + Another time on other days
             </button>
           )}
         </div>
 
-        <WeekFitPreview draft={d} />
+        <WeekFitPreview draft={weekFitDraft} />
 
         {isNative && (
           <div className="mt-6">

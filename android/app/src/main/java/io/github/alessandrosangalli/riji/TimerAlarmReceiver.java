@@ -24,17 +24,22 @@ import androidx.core.content.ContextCompat;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Fires when a focus timer ends: plays res/raw/chime.wav directly on the Android ALARM audio
- * stream (so it rings even on vibrate/silent, with the screen locked, or with the app in the
- * foreground), vibrates, and posts a silent heads-up notification.
+ * Fires on each timer cue (round start/end, warning, pomodoro break, or completion):
+ * plays the matching res/raw/*.wav directly on the Android ALARM audio stream (so it rings
+ * even on vibrate/silent, with the screen locked, or with the app in the foreground),
+ * vibrates, and posts a silent heads-up notification.
  */
 public class TimerAlarmReceiver extends BroadcastReceiver {
 
     static final String EXTRA_TITLE = "title";
+    static final String EXTRA_BODY = "body";
+    static final String EXTRA_SOUND = "sound";
+    static final String EXTRA_FINAL = "isFinal";
     static final String CHANNEL_ID = "timer_alert";
     static final int NOTIFICATION_ID = 2;
 
-    private static final long[] VIBRATION_PATTERN = { 0, 300, 150, 300, 150, 500 };
+    private static final long[] VIBRATION_FINAL = { 0, 300, 150, 300, 150, 500 };
+    private static final long[] VIBRATION_CUE = { 0, 180, 90, 180 };
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -42,6 +47,12 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
         if (title == null || title.isEmpty()) {
             title = "Riji";
         }
+        String body = intent.getStringExtra(EXTRA_BODY);
+        if (body == null || body.isEmpty()) {
+            body = "Done. Time is up.";
+        }
+        String sound = intent.getStringExtra(EXTRA_SOUND);
+        boolean isFinal = intent.getBooleanExtra(EXTRA_FINAL, true);
 
         PendingResult pending = goAsync();
         PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
@@ -55,12 +66,34 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build();
 
-        vibrate(context, alarmAttrs);
-        postSilentNotification(context, title);
-        playChime(context, alarmAttrs, wakeLock, pending);
+        vibrate(context, alarmAttrs, isFinal);
+        postSilentNotification(context, title, body);
+        playSound(context, soundResId(sound), alarmAttrs, wakeLock, pending);
     }
 
-    private void playChime(Context context, AudioAttributes attrs, PowerManager.WakeLock wakeLock, PendingResult pending) {
+    private int soundResId(String sound) {
+        if (sound == null) return R.raw.chime;
+        switch (sound) {
+            case "bell_start":
+                return R.raw.bell_start;
+            case "bell_rest":
+                return R.raw.bell_rest;
+            case "bell_end":
+                return R.raw.bell_end;
+            case "clapper":
+                return R.raw.clapper;
+            case "countdown":
+                return R.raw.countdown;
+            case "pomo_rest":
+                return R.raw.pomo_rest;
+            case "pomo_work":
+                return R.raw.pomo_work;
+            default:
+                return R.raw.chime;
+        }
+    }
+
+    private void playSound(Context context, int resId, AudioAttributes attrs, PowerManager.WakeLock wakeLock, PendingResult pending) {
         AtomicBoolean done = new AtomicBoolean(false);
         MediaPlayer player = new MediaPlayer();
         Runnable finish = () -> {
@@ -76,7 +109,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             pending.finish();
         };
 
-        try (AssetFileDescriptor afd = context.getResources().openRawResourceFd(R.raw.chime)) {
+        try (AssetFileDescriptor afd = context.getResources().openRawResourceFd(resId)) {
             if (afd == null) {
                 finish.run();
                 return;
@@ -98,7 +131,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
     }
 
     @SuppressWarnings("deprecation")
-    private void vibrate(Context context, AudioAttributes attrs) {
+    private void vibrate(Context context, AudioAttributes attrs, boolean isFinal) {
         try {
             Vibrator vibrator;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -109,19 +142,20 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             }
             if (vibrator == null || !vibrator.hasVibrator()) return;
 
+            long[] pattern = isFinal ? VIBRATION_FINAL : VIBRATION_CUE;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                VibrationEffect effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, -1);
+                VibrationEffect effect = VibrationEffect.createWaveform(pattern, -1);
                 vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                VibrationEffect effect = VibrationEffect.createWaveform(VIBRATION_PATTERN, -1);
+                VibrationEffect effect = VibrationEffect.createWaveform(pattern, -1);
                 vibrator.vibrate(effect, attrs);
             } else {
-                vibrator.vibrate(VIBRATION_PATTERN, -1, attrs);
+                vibrator.vibrate(pattern, -1, attrs);
             }
         } catch (Exception ignored) {}
     }
 
-    private void postSilentNotification(Context context, String title) {
+    private void postSilentNotification(Context context, String title, String body) {
         if (
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -133,7 +167,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Timer", NotificationManager.IMPORTANCE_HIGH);
-            channel.setDescription("When a focus timer ends");
+            channel.setDescription("When a focus or interval timer changes phase or ends");
             channel.setSound(null, null);
             channel.enableVibration(false);
             channel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
@@ -152,7 +186,7 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_riji)
             .setContentTitle(title)
-            .setContentText("Done. Time is up.")
+            .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

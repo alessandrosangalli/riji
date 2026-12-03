@@ -1,8 +1,10 @@
 import { create } from 'zustand'
-import { armAlarm, disarmAlarm } from './lib/alarm'
+import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
+import { playSound } from './lib/feedback'
+import { defaultIntervalFor, intervalTotalMs, runPhase } from './lib/interval'
 import { postpone, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './lib/schedule'
-import { emptyData, type AppData, type Task } from './lib/schema'
+import { emptyData, isIntervalMode, isTimedMode, ruleDurationSec, type AppData, type Run, type Task } from './lib/schema'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
 export type SyncStatus = 'off' | 'syncing' | 'saved' | 'needs-auth' | 'offline' | 'error'
@@ -19,7 +21,7 @@ type State = {
   /** selected day, YYYY-MM-DD */
   day: string
   focusOpen: boolean
-  /** set when a timer ran out, so the focus screen can show "Pronto" */
+  /** set when a timer ran out, so the focus screen can show "Done." */
   finished: { title: string } | null
   editing: Task | 'new' | null
   settingsOpen: boolean
@@ -68,7 +70,7 @@ export const actions = {
     mutate((d) => {
       const exists = d.tasks.some((t) => t.id === task.id)
       const tasks = exists ? d.tasks.map((t) => (t.id === task.id ? task : t)) : [...d.tasks, task]
-      const run = d.run?.taskId === task.id && task.mode !== 'timer' ? null : d.run
+      const run = d.run?.taskId === task.id && !isTimedMode(task.mode) ? null : d.run
       if (d.run && !run) disarmAlarm()
       return { ...d, tasks, run }
     }),
@@ -120,11 +122,25 @@ export const actions = {
     const { data } = get()
     const task = data.tasks.find((t) => t.id === taskId)
     const rule = task && ruleFor(task, new Date(`${key}T12:00`))
-    if (!rule) return
+    if (!task || !rule || !isTimedMode(task.mode)) return
     if (data.run && data.run.taskId !== taskId) showToast('Previous timer cancelled')
-    const total = rule.min * 60_000
-    mutate((d) => ({ ...d, run: { taskId, date: key, total, end: Date.now() + total, paused: false, left: total } }))
-    armAlarm(total, task.title)
+
+    const now = Date.now()
+    let run: Run
+    if (isIntervalMode(task.mode)) {
+      const interval = task.interval ?? defaultIntervalFor(task.mode)
+      const total = intervalTotalMs(interval)
+      run = { taskId, date: key, total, end: now + total, paused: false, left: total, kind: task.mode, interval }
+      if (task.mode === 'rounds' && !(interval.prepSec && interval.prepSec > 0)) {
+        playSound('bell_start')
+      }
+    } else {
+      const total = ruleDurationSec(rule) * 1000
+      run = { taskId, date: key, total, end: now + total, paused: false, left: total, kind: 'timer' }
+    }
+
+    mutate((d) => ({ ...d, run }))
+    armRunAlarms(run, task.title)
     set({ focusOpen: true, finished: null })
   },
 
@@ -139,7 +155,7 @@ export const actions = {
     rearm()
   },
 
-  /** Adds (or with a negative value removes) minutes from the running timer. */
+  /** Adds (or with a negative value removes) minutes from the running standard timer. */
   adjustTimer: (minutes: number) => {
     const run = get().data.run
     if (!run) return
@@ -148,6 +164,21 @@ export const actions = {
     if (left < 1000) return
     const total = Math.max(left, run.total + minutes * 60_000, 60_000)
     mutate((d) => ({ ...d, run: run.paused ? { ...run, total, left } : { ...run, total, end: now + left } }))
+    rearm()
+  },
+
+  /** Jumps an interval/pomodoro run straight to the start of the next phase (or finishes on the last phase). */
+  skipPhase: () => {
+    const run = get().data.run
+    if (!run || !run.interval) return
+    const now = Date.now()
+    const phase = runPhase(run, remainingMs(run, now))
+    if (!phase || phase.nextPhaseStartMs === null) {
+      actions.finishTimer()
+      return
+    }
+    const left = Math.max(1000, run.total - phase.nextPhaseStartMs)
+    mutate((d) => ({ ...d, run: run.paused ? { ...run, left } : { ...run, end: now + left } }))
     rearm()
   },
 
@@ -187,12 +218,12 @@ export const actions = {
 /** Whether the running timer has reached zero at `now`. */
 export const timerExpired = (data: AppData, now: number) => !!data.run && !data.run.paused && remainingMs(data.run, now) <= 0
 
-/** Schedules or cancels the native timer-end notification to match the current timer state. */
+/** Schedules or cancels native timer alarms to match the current timer state. */
 const rearm = () => {
   const { data } = get()
   const run = data.run
   if (!run || run.paused) return disarmAlarm()
-  armAlarm(remainingMs(run, Date.now()), data.tasks.find((t) => t.id === run.taskId)?.title ?? '')
+  armRunAlarms(run, data.tasks.find((t) => t.id === run.taskId)?.title ?? '')
 }
 
 /** Cancels the running timer, quietly, when it belongs to what is being skipped. */

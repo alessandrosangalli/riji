@@ -1,7 +1,8 @@
 import { formatCountdown } from '../lib/date'
 import { unlockAudio } from '../lib/feedback'
+import { defaultIntervalFor, formatDurationShort, formatIntervalSummary, runPhase } from '../lib/interval'
 import { remainingMs } from '../lib/schedule'
-import type { Rule, Task } from '../lib/schema'
+import { isIntervalMode, isTimedMode, ruleDurationSec, type Rule, type Task } from '../lib/schema'
 import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
 import { CheckIcon, PlayIcon } from './icons'
@@ -13,7 +14,14 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
   const live = !!run && run.taskId === task.id && run.date === dateKey
   const now = useNow(live && !run.paused)
   const left = live ? remainingMs(run, now) : 0
-  const isTimer = task.mode === 'timer'
+  const phase = live && run ? runPhase(run, left) : null
+  const isTimed = isTimedMode(task.mode)
+
+  const durationLabel = isIntervalMode(task.mode)
+    ? formatIntervalSummary(task.interval ?? defaultIntervalFor(task.mode))
+    : isTimed
+      ? formatDurationShort(ruleDurationSec(rule))
+      : null
 
   return (
     <div className="relative grid min-h-16 grid-cols-[60px_minmax(0,1fr)_auto] items-center border-b border-rule transition-colors hover:bg-wash/50 lg:grid-cols-[72px_minmax(0,1fr)_auto]">
@@ -25,9 +33,9 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
         >
           <span className={live ? 'marker' : ''}>{task.title}</span>
         </span>
-        {(isTimer || task.untilDone) && (
+        {(durationLabel || task.untilDone) && (
           <span className="tabular mt-0.5 font-mono text-[12px] text-mute">
-            {[isTimer && `${rule.min} min`, task.untilDone && 'until done'].filter(Boolean).join(' · ')}
+            {[durationLabel, task.untilDone && 'until done'].filter(Boolean).join(' · ')}
           </span>
         )}
       </button>
@@ -38,9 +46,13 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
           className="tabular h-10 px-1 font-mono text-[15px] font-medium underline decoration-marker decoration-2 underline-offset-[6px]"
           onClick={() => actions.openFocus(true)}
         >
-          {run.paused ? 'paused' : formatCountdown(left)}
+          {run.paused
+            ? 'paused'
+            : phase
+              ? `${phase.shortLabel} ${formatCountdown(phase.phaseLeftMs)}`
+              : formatCountdown(left)}
         </button>
-      ) : isTimer && !done ? (
+      ) : isTimed && !done ? (
         <button
           aria-label={`Start ${task.title}`}
           className="grid size-10 place-items-center border border-rule text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper active:scale-95"

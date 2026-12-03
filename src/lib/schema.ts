@@ -6,23 +6,40 @@ const time = z.string().regex(/^(\d{2}:\d{2})?$/) // '' means no set time
 export const WeeklyRule = z.object({
   days: z.array(z.number().int().min(0).max(6)),
   time,
-  min: z.number().int().min(1).max(1440),
+  min: z.number().int().min(0).max(1440),
+  sec: z.number().int().min(0).max(59).optional(),
 })
 
 /** A one-off slot on a single date. */
 export const DateRule = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   time,
-  min: z.number().int().min(1).max(1440),
+  min: z.number().int().min(0).max(1440),
+  sec: z.number().int().min(0).max(59).optional(),
 })
 
 export const Rule = z.union([WeeklyRule, DateRule])
 
+/** Configuration for rounds (interval) and pomodoro timers. All durations are in seconds. */
+export const IntervalConfig = z.object({
+  workSec: z.number().int().min(1).max(86400),
+  restSec: z.number().int().min(0).max(86400),
+  rounds: z.number().int().min(1).max(99),
+  /** short countdown before round 1 starts (rounds mode) */
+  prepSec: z.number().int().min(0).max(300).optional(),
+  /** warning cue N seconds before each round ends (rounds mode) */
+  warnSec: z.number().int().min(0).max(300).optional(),
+})
+
+export const TaskMode = z.enum(['timer', 'check', 'rounds', 'pomodoro'])
+
 export const Task = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(120),
-  mode: z.enum(['timer', 'check']),
+  mode: TaskMode,
   rules: z.array(Rule).min(1),
+  /** interval settings when mode is 'rounds' or 'pomodoro' */
+  interval: IntervalConfig.optional(),
   /** minutes before the task to remind (Android app). null = off; missing = on time */
   remind: z.number().int().min(0).max(1440).nullable().optional(),
   /** shows on its days until checked off once, then disappears */
@@ -40,6 +57,10 @@ export const Run = z.object({
   paused: z.boolean(),
   /** ms left at the moment it was paused */
   left: z.number(),
+  /** timer kind snapshotted at start; omitted means standard 'timer' */
+  kind: z.enum(['timer', 'rounds', 'pomodoro']).optional(),
+  /** interval config snapshotted at start (rounds / pomodoro only) */
+  interval: IntervalConfig.optional(),
 })
 
 export const AppData = z.object({
@@ -56,11 +77,18 @@ export const AppData = z.object({
 export type WeeklyRule = z.infer<typeof WeeklyRule>
 export type DateRule = z.infer<typeof DateRule>
 export type Rule = z.infer<typeof Rule>
+export type IntervalConfig = z.infer<typeof IntervalConfig>
+export type TaskMode = z.infer<typeof TaskMode>
 export type Task = z.infer<typeof Task>
 export type Run = z.infer<typeof Run>
 export type AppData = z.infer<typeof AppData>
 
 export const isDateRule = (r: Rule): r is DateRule => 'date' in r
+export const isTimedMode = (mode: TaskMode): boolean => mode !== 'check'
+export const isIntervalMode = (mode: TaskMode): mode is 'rounds' | 'pomodoro' =>
+  mode === 'rounds' || mode === 'pomodoro'
+export const ruleDurationSec = (r: { min: number; sec?: number }): number =>
+  Math.max(1, r.min * 60 + (r.sec ?? 0))
 
 export const emptyData = (): AppData => ({ v: 1, updatedAt: 0, tasks: [], done: {}, run: null })
 
