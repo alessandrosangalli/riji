@@ -53,7 +53,11 @@ public class TimerAlarmPlugin extends Plugin {
             call.reject("Failed to build cue");
             return;
         }
-        scheduleCueArray(cues, call);
+        if (!scheduleCueArray(getContext(), cues)) {
+            call.reject("AlarmManager unavailable");
+            return;
+        }
+        call.resolve();
     }
 
     @PluginMethod
@@ -63,25 +67,46 @@ public class TimerAlarmPlugin extends Plugin {
             call.reject("cues is required");
             return;
         }
-        scheduleCueArray(cues, call);
-    }
-
-    @PluginMethod
-    public void cancel(PluginCall call) {
-        Context context = getContext();
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarmManager != null) {
-            cancelExisting(context, alarmManager);
+        if (!scheduleCueArray(getContext(), cues)) {
+            call.reject("AlarmManager unavailable");
+            return;
         }
         call.resolve();
     }
 
-    private void scheduleCueArray(JSArray cues, PluginCall call) {
-        Context context = getContext();
+    @PluginMethod
+    public void cancel(PluginCall call) {
+        cancelAlarm(getContext());
+        call.resolve();
+    }
+
+    static boolean scheduleAlarm(Context context, long at, String title) {
+        JSArray cues = new JSArray();
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("at", at);
+            obj.put("title", title != null ? title : "Riji");
+            obj.put("body", "Done. Time is up.");
+            obj.put("sound", "chime");
+            obj.put("isFinal", true);
+            cues.put(obj);
+        } catch (JSONException e) {
+            return false;
+        }
+        return scheduleCueArray(context, cues);
+    }
+
+    static void cancelAlarm(Context context) {
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager != null) {
+            cancelExisting(context, alarmManager);
+        }
+    }
+
+    private static boolean scheduleCueArray(Context context, JSArray cues) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) {
-            call.reject("AlarmManager unavailable");
-            return;
+            return false;
         }
 
         cancelExisting(context, alarmManager);
@@ -130,10 +155,10 @@ public class TimerAlarmPlugin extends Plugin {
 
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         prefs.edit().putInt(KEY_COUNT, scheduled).apply();
-        call.resolve();
+        return true;
     }
 
-    private void cancelExisting(Context context, AlarmManager alarmManager) {
+    private static void cancelExisting(Context context, AlarmManager alarmManager) {
         // Cancel legacy single-alarm request code if present
         cancelOne(context, alarmManager, LEGACY_REQUEST_CODE);
 
@@ -150,7 +175,7 @@ public class TimerAlarmPlugin extends Plugin {
         }
     }
 
-    private void cancelOne(Context context, AlarmManager alarmManager, int reqCode) {
+    private static void cancelOne(Context context, AlarmManager alarmManager, int reqCode) {
         PendingIntent existing = alarmPendingIntent(
             context,
             reqCode,
@@ -166,7 +191,7 @@ public class TimerAlarmPlugin extends Plugin {
         }
     }
 
-    private PendingIntent alarmPendingIntent(
+    private static PendingIntent alarmPendingIntent(
         Context context,
         int reqCode,
         String title,

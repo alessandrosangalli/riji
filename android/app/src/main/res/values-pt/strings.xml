@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="widget_now_label">Riji · Agora</string>
+    <string name="widget_now_desc">Timer de foco ao vivo ou sua próxima tarefa de hoje, com ação direta.</string>
+    <string name="widget_in_focus">Em foco</string>
+    <string name="widget_paused">Pausado</string>
+    <string name="widget_today">Hoje</string>
+    <string name="widget_task">Tarefa</string>
+    <string name="widget_min_fmt">%1$d min</string>
+    <string name="widget_day_done">Dia encerrado</string>
+    <string name="widget_day_empty">Nada agendado</string>
+    <string name="widget_day_skipped">Dia pulado</string>
+    <string name="widget_done_count_fmt">%1$d/%2$d concluídas</string>
+    <string name="widget_add_today">+ Hoje</string>
+    <string name="widget_open_to_sync">Abra o Riji para sincronizar</string>
+    <string name="widget_preview_title">Sessão de foco</string>
+</resources>

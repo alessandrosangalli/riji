@@ -1,10 +1,11 @@
-/** Android-only wiring: notifications, reminders kept in step with the tasks, back button. */
+/** Android-only wiring: notifications, reminders kept in step with the tasks, home widget, back button. */
 import { App } from '@capacitor/app'
 import { armRunAlarms } from '../lib/alarm'
 import { remainingMs } from '../lib/schedule'
 import { actions, useStore } from '../store'
 import { setupNotifications, syncReminders } from './notifications'
 import { checkForUpdate } from './updater'
+import { drainWidgetActions, syncWidget } from './widget'
 
 export const startNative = async () => {
   void checkForUpdate(true)
@@ -19,11 +20,30 @@ export const startNative = async () => {
     else void App.minimizeApp()
   })
 
+  // Apply any direct actions tapped on the home screen widget before reading or pushing state.
+  await drainWidgetActions().catch(console.error)
+
   const { data } = useStore.getState()
   if (data.run && !data.run.paused) {
     const left = remainingMs(data.run, Date.now())
     if (left > 0) armRunAlarms(data.run, data.tasks.find((t) => t.id === data.run!.taskId)?.title ?? '')
   }
+
+  let widgetTimer: ReturnType<typeof setTimeout> | undefined
+  const resyncWidget = () => {
+    clearTimeout(widgetTimer)
+    widgetTimer = setTimeout(() => void syncWidget(useStore.getState().data).catch(console.error), 150)
+  }
+  useStore.subscribe((s, prev) => {
+    const d = s.data, p = prev.data
+    if (d.tasks !== p.tasks || d.skipped !== p.skipped || d.done !== p.done || d.run !== p.run) resyncWidget()
+  })
+  void syncWidget(useStore.getState().data).catch(console.error)
+  void App.addListener('resume', () => {
+    void drainWidgetActions()
+      .catch(console.error)
+      .finally(() => void syncWidget(useStore.getState().data).catch(console.error))
+  })
 
   try {
     await setupNotifications()

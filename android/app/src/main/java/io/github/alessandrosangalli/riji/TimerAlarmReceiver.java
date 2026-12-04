@@ -68,6 +68,9 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
 
         vibrate(context, alarmAttrs, isFinal);
         postSilentNotification(context, title, body);
+        if (isFinal) {
+            NowWidgetProvider.onTimerExpired(context);
+        }
         playSound(context, soundResId(sound), alarmAttrs, wakeLock, pending);
     }
 

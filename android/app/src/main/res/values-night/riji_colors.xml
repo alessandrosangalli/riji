@@ -2,5 +2,12 @@
 <resources>
     <color name="riji_paper">#111110</color>
     <color name="riji_ink">#ECEBE6</color>
+    <color name="riji_mute">#85827B</color>
+    <color name="riji_rule">#262522</color>
+    <color name="riji_margin">#7A3B32</color>
     <color name="riji_seal">#D96452</color>
+    <color name="riji_wash">#1B1A18</color>
+    <color name="riji_marker">#E3B82D</color>
+    <color name="riji_live_bg">#282314</color>
+    <color name="riji_on_seal">#FBFAF6</color>
 </resources>
