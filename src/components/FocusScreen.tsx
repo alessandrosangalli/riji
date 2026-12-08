@@ -13,7 +13,8 @@ export const FocusScreen = () => {
   const run = useStore((s) => s.data.run)
   const finished = useStore((s) => s.finished)
   const task = useStore((s) => s.data.tasks.find((t) => t.id === s.data.run?.taskId))
-  const title = task?.title
+  const sub = useStore((s) => (s.data.run?.subId ? task?.subtasks?.find((x) => x.id === s.data.run!.subId) : undefined))
+  const title = sub?.title ?? task?.title
   const now = useNow(open && !!run && !run.paused)
   if (!open || (!run && !finished)) return null
 
@@ -61,6 +62,7 @@ export const FocusScreen = () => {
 
       <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-between gap-6 wide:grid wide:max-w-[960px] wide:grid-cols-[minmax(0,1.25fr)_minmax(240px,0.85fr)] wide:items-center wide:gap-10 lg:gap-16">
         <div className="flex flex-1 flex-col justify-center wide:flex-none">
+          {sub && !isDone && <p className="mb-2 font-mono text-[12px] text-mute">{task?.title} ›</p>}
           <h2 className="font-serif text-[clamp(26px,7.5vw,38px)] leading-[1.1] tracking-[-0.02em] wide:text-[clamp(24px,3.4vw,42px)] compact-land:text-[22px]">
             <span className={isDone ? 'line-through decoration-1' : ''}>{isDone ? finished?.title : title}</span>
           </h2>

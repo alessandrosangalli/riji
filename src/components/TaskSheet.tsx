@@ -12,7 +12,7 @@ import {
 } from '../lib/interval'
 import { POSTPONE_OPTIONS, isSkipped, postponedKey, ruleFor } from '../lib/schedule'
 import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
-import { isDateRule, isIntervalMode, type DateRule, type IntervalConfig, type Subtask, type Task } from '../lib/schema'
+import { isDateRule, isIntervalMode, subMode, type DateRule, type IntervalConfig, type Subtask, type Task } from '../lib/schema'
 import { DEFAULT_DURATION_MIN } from '../lib/weekFit'
 import { isNative } from '../platform'
 import { actions, useStore } from '../store'
@@ -42,8 +42,13 @@ type Draft = {
   /** one-off dates of a repeating task (e.g. postponed occurrences), kept as they are */
   extra: DateRule[]
   remind: number | null
-  subtasks: Subtask[]
+  subtasks: SubDraft[]
+  /** text typed in "Add a subtask" but not added yet; saved with the task */
+  newSub: string
 }
+type SubDraft = { id: string; title: string; mode: Task['mode']; min: string; sec: string; interval: IntervalDraft }
+
+const DEFAULT_SUB_MIN = '5'
 
 const DEFAULT_MIN = String(DEFAULT_DURATION_MIN)
 const newId = () => crypto.randomUUID().slice(0, 8)
@@ -94,6 +99,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       extra: [],
       remind: 0,
       subtasks: [],
+      newSub: '',
     }
   const first = task.rules[0]!
   const once = isDateRule(first)
@@ -118,8 +124,42 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
     interval: toIntervalDraft(intervalCfg),
     extra: once ? [] : task.rules.filter(isDateRule),
     remind: remindOf(task),
-    subtasks: (task.subtasks ?? []).map((st) => ({ ...st })),
+    subtasks: (task.subtasks ?? []).map(toSubDraft),
+    newSub: '',
   }
+}
+
+const toSubDraft = (st: Subtask): SubDraft => {
+  const mode = subMode(st)
+  return {
+    id: st.id,
+    title: st.title,
+    mode,
+    min: st.min !== undefined ? String(st.min) : DEFAULT_SUB_MIN,
+    sec: st.sec ? String(st.sec) : '',
+    interval: toIntervalDraft(
+      isIntervalMode(mode) ? (st.interval ?? defaultIntervalFor(mode)) : defaultIntervalFor('rounds'),
+    ),
+  }
+}
+
+const newSubDraft = (title: string): SubDraft => ({
+  id: newId(),
+  title,
+  mode: 'check',
+  min: DEFAULT_SUB_MIN,
+  sec: '',
+  interval: toIntervalDraft(defaultIntervalFor('rounds')),
+})
+
+/** A subtask as stored: checkbox steps keep only id and title. */
+const fromSubDraft = (st: SubDraft): Subtask | null => {
+  const title = st.title.trim()
+  if (!title) return null
+  if (st.mode === 'check') return { id: st.id, title }
+  if (isIntervalMode(st.mode)) return { id: st.id, title, mode: st.mode, interval: fromIntervalDraft(st.mode, st.interval) }
+  const { min, sec } = normalizeMinSec(st.min, st.sec)
+  return { id: st.id, title, mode: st.mode, min, ...(sec ? { sec } : {}) }
 }
 
 const Segmented = <T extends string>({
@@ -151,6 +191,159 @@ const Segmented = <T extends string>({
 const field = 'h-11 w-full border-b border-rule bg-transparent font-mono text-[15px] text-ink outline-none focus:border-ink'
 const labelCls = 'flex flex-[1_1_96px] flex-col font-mono text-[11px] text-mute'
 const smallLabelCls = 'flex flex-[1_1_64px] flex-col font-mono text-[11px] text-mute'
+
+/** Round / rest / count settings (plus prep and warning for rounds) with presets. */
+const IntervalFields = ({
+  kind,
+  draft,
+  onChange,
+  className = '',
+}: {
+  kind: IntervalKind
+  draft: IntervalDraft
+  onChange: (p: Partial<IntervalDraft>) => void
+  className?: string
+}) => {
+  const resolved = fromIntervalDraft(kind, draft)
+  return (
+    <div className={`border border-rule p-3 space-y-4 ${className}`}>
+      <div className="flex flex-wrap gap-1.5">
+        {presetsFor(kind).map((p) => {
+          const active = sameConfig(resolved, p.config)
+          return (
+            <button
+              key={p.label}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange(toIntervalDraft(p.config))}
+              className={`h-8 border px-2.5 font-mono text-[12px] transition-colors ${
+                active ? 'border-ink bg-ink text-paper' : 'border-rule text-mute hover:border-ink hover:text-ink'
+              }`}
+            >
+              {p.label}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
+          <span className="font-mono text-[11px] text-mute">{kind === 'rounds' ? 'Round' : 'Focus'}</span>
+          <div className="flex gap-2">
+            <label className={smallLabelCls}>
+              min
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={1440}
+                aria-label={kind === 'rounds' ? 'Round minutes' : 'Focus minutes'}
+                className={field}
+                value={draft.workMin}
+                onChange={(e) => onChange({ workMin: e.target.value })}
+              />
+            </label>
+            <label className={smallLabelCls}>
+              sec
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={59}
+                aria-label={kind === 'rounds' ? 'Round seconds' : 'Focus seconds'}
+                className={field}
+                value={draft.workSec}
+                onChange={(e) => onChange({ workSec: e.target.value })}
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <span className="font-mono text-[11px] text-mute">{kind === 'rounds' ? 'Rest' : 'Break'}</span>
+          <div className="flex gap-2">
+            <label className={smallLabelCls}>
+              min
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={1440}
+                aria-label={kind === 'rounds' ? 'Rest minutes' : 'Break minutes'}
+                className={field}
+                value={draft.restMin}
+                onChange={(e) => onChange({ restMin: e.target.value })}
+              />
+            </label>
+            <label className={smallLabelCls}>
+              sec
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={59}
+                aria-label={kind === 'rounds' ? 'Rest seconds' : 'Break seconds'}
+                className={field}
+                value={draft.restSec}
+                onChange={(e) => onChange({ restSec: e.target.value })}
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <span className="font-mono text-[11px] text-mute">{kind === 'rounds' ? 'Rounds' : 'Cycles'}</span>
+          <label className={smallLabelCls}>
+            count
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={99}
+              aria-label={kind === 'rounds' ? 'Rounds count' : 'Cycles count'}
+              className={field}
+              value={draft.rounds}
+              onChange={(e) => onChange({ rounds: e.target.value })}
+            />
+          </label>
+        </div>
+      </div>
+
+      {kind === 'rounds' && (
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <label className={labelCls}>
+            Prep (sec, 0 = off)
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={300}
+              className={field}
+              value={draft.prepSec}
+              onChange={(e) => onChange({ prepSec: e.target.value })}
+            />
+          </label>
+          <label className={labelCls}>
+            Warning before end (sec)
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={300}
+              className={field}
+              value={draft.warnSec}
+              onChange={(e) => onChange({ warnSec: e.target.value })}
+            />
+          </label>
+        </div>
+      )}
+
+      <p className="tabular font-mono text-[12px] text-mute">
+        Total {formatDurationShort(intervalTotalSec(resolved))} · automatic transitions
+      </p>
+    </div>
+  )
+}
 
 export const TaskSheet = () => {
   const editing = useStore((s) => s.editing)
@@ -227,7 +420,8 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
       rules.push(...d.extra)
     }
     const until = !d.once && d.untilDone
-    const subtasks = d.subtasks.map((st) => ({ ...st, title: st.title.trim() })).filter((st) => st.title)
+    const pending = d.newSub.trim() ? [newSubDraft(d.newSub)] : []
+    const subtasks = [...d.subtasks, ...pending].map(fromSubDraft).filter((st): st is Subtask => !!st).slice(0, 50)
     actions.saveTask({
       id: d.id ?? newId(),
       title,
@@ -262,7 +456,12 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
           className="mt-5 mb-6 w-full border-b border-ink bg-transparent pb-2 text-xl outline-none placeholder:text-mute"
         />
 
-        <SubtaskEditor subtasks={d.subtasks} onChange={(subtasks) => patch({ subtasks })} />
+        <SubtaskEditor
+          subtasks={d.subtasks}
+          onChange={(subtasks) => patch({ subtasks })}
+          pending={d.newSub}
+          onPending={(newSub) => patch({ newSub })}
+        />
 
         <div className="space-y-2">
           <Segmented
@@ -291,142 +490,7 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
         </div>
 
         {intervalKind && resolvedInterval && (
-          <div className="mt-5 border border-rule p-3 space-y-4">
-            <div className="flex flex-wrap gap-1.5">
-              {presetsFor(intervalKind).map((p) => {
-                const active = sameConfig(resolvedInterval, p.config)
-                return (
-                  <button
-                    key={p.label}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => patch({ interval: toIntervalDraft(p.config) })}
-                    className={`h-8 border px-2.5 font-mono text-[12px] transition-colors ${
-                      active ? 'border-ink bg-ink text-paper' : 'border-rule text-mute hover:border-ink hover:text-ink'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="space-y-1">
-                <span className="font-mono text-[11px] text-mute">{intervalKind === 'rounds' ? 'Round' : 'Focus'}</span>
-                <div className="flex gap-2">
-                  <label className={smallLabelCls}>
-                    min
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={1440}
-                      aria-label={intervalKind === 'rounds' ? 'Round minutes' : 'Focus minutes'}
-                      className={field}
-                      value={d.interval.workMin}
-                      onChange={(e) => patchInterval({ workMin: e.target.value })}
-                    />
-                  </label>
-                  <label className={smallLabelCls}>
-                    sec
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={59}
-                      aria-label={intervalKind === 'rounds' ? 'Round seconds' : 'Focus seconds'}
-                      className={field}
-                      value={d.interval.workSec}
-                      onChange={(e) => patchInterval({ workSec: e.target.value })}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <span className="font-mono text-[11px] text-mute">{intervalKind === 'rounds' ? 'Rest' : 'Break'}</span>
-                <div className="flex gap-2">
-                  <label className={smallLabelCls}>
-                    min
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={1440}
-                      aria-label={intervalKind === 'rounds' ? 'Rest minutes' : 'Break minutes'}
-                      className={field}
-                      value={d.interval.restMin}
-                      onChange={(e) => patchInterval({ restMin: e.target.value })}
-                    />
-                  </label>
-                  <label className={smallLabelCls}>
-                    sec
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={0}
-                      max={59}
-                      aria-label={intervalKind === 'rounds' ? 'Rest seconds' : 'Break seconds'}
-                      className={field}
-                      value={d.interval.restSec}
-                      onChange={(e) => patchInterval({ restSec: e.target.value })}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <span className="font-mono text-[11px] text-mute">{intervalKind === 'rounds' ? 'Rounds' : 'Cycles'}</span>
-                <label className={smallLabelCls}>
-                  count
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={99}
-                    aria-label={intervalKind === 'rounds' ? 'Rounds count' : 'Cycles count'}
-                    className={field}
-                    value={d.interval.rounds}
-                    onChange={(e) => patchInterval({ rounds: e.target.value })}
-                  />
-                </label>
-              </div>
-            </div>
-
-            {intervalKind === 'rounds' && (
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <label className={labelCls}>
-                  Prep (sec, 0 = off)
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={300}
-                    className={field}
-                    value={d.interval.prepSec}
-                    onChange={(e) => patchInterval({ prepSec: e.target.value })}
-                  />
-                </label>
-                <label className={labelCls}>
-                  Warning before end (sec)
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={300}
-                    className={field}
-                    value={d.interval.warnSec}
-                    onChange={(e) => patchInterval({ warnSec: e.target.value })}
-                  />
-                </label>
-              </div>
-            )}
-
-            <p className="tabular font-mono text-[12px] text-mute">
-              Total {formatDurationShort(intervalTotalSec(resolvedInterval))} · automatic transitions
-            </p>
-          </div>
+          <IntervalFields kind={intervalKind} draft={d.interval} onChange={patchInterval} className="mt-5" />
         )}
 
         <div className="mt-6 space-y-3">
@@ -599,47 +663,150 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
   )
 }
 
-/** The task's steps: rename inline, remove with ×, add with Enter or the + button. */
-const SubtaskEditor = ({ subtasks, onChange }: { subtasks: Subtask[]; onChange: (s: Subtask[]) => void }) => {
-  const [draft, setDraft] = useState('')
-  const add = () => {
-    const title = draft.trim()
-    if (!title || subtasks.length >= 50) return
-    onChange([...subtasks, { id: newId(), title }])
-    setDraft('')
+const SUB_MODES: [Task['mode'], string][] = [
+  ['check', 'Check'],
+  ['timer', 'Timer'],
+  ['rounds', 'Rounds'],
+  ['pomodoro', 'Pomo'],
+]
+
+/**
+ * The task's steps. Each one is a checkbox, a timer, rounds or a pomodoro; rename inline,
+ * reorder with ↑ ↓, remove with ×, add with Enter or +.
+ */
+const SubtaskEditor = ({
+  subtasks,
+  onChange,
+  pending,
+  onPending,
+}: {
+  subtasks: SubDraft[]
+  onChange: (s: SubDraft[]) => void
+  pending: string
+  onPending: (v: string) => void
+}) => {
+  const patchSub = (id: string, p: Partial<SubDraft>) => onChange(subtasks.map((x) => (x.id === id ? { ...x, ...p } : x)))
+  const move = (i: number, by: number) => {
+    const next = [...subtasks]
+    const [it] = next.splice(i, 1)
+    next.splice(i + by, 0, it!)
+    onChange(next)
   }
+  const add = () => {
+    if (!pending.trim() || subtasks.length >= 50) return
+    onChange([...subtasks, newSubDraft(pending.trim())])
+    onPending('')
+  }
+  const iconBtn = 'size-8 shrink-0 text-mute hover:text-ink disabled:opacity-25 disabled:hover:text-mute'
   return (
     <div className="mb-6">
       <p className="mb-1 font-mono text-[11px] text-mute">Subtasks</p>
       <ul>
-        {subtasks.map((st, i) => (
-          <li key={st.id} className="flex items-center gap-2 border-b border-rule">
-            <span aria-hidden className="size-[14px] shrink-0 border-[1.5px] border-mute" />
-            <input
-              value={st.title}
-              maxLength={120}
-              aria-label={`Subtask ${i + 1}`}
-              onChange={(e) => onChange(subtasks.map((x) => (x.id === st.id ? { ...x, title: e.target.value } : x)))}
-              className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
-            />
-            <button
-              type="button"
-              aria-label={`Remove subtask ${st.title}`}
-              className="size-9 shrink-0 text-lg text-mute hover:text-ink"
-              onClick={() => onChange(subtasks.filter((x) => x.id !== st.id))}
-            >
-              ×
-            </button>
-          </li>
-        ))}
+        {subtasks.map((st, i) => {
+          const kind = isIntervalMode(st.mode) ? st.mode : null
+          return (
+            <li key={st.id} data-subtask={i + 1} className="border-b border-rule pb-2">
+              <div className="flex items-center gap-1">
+                <span className="w-5 shrink-0 font-mono text-[11px] text-mute">{i + 1}.</span>
+                <input
+                  value={st.title}
+                  maxLength={120}
+                  aria-label={`Subtask ${i + 1}`}
+                  onChange={(e) => patchSub(st.id, { title: e.target.value })}
+                  className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+                />
+                <button type="button" aria-label={`Move ${st.title} up`} disabled={i === 0} className={iconBtn} onClick={() => move(i, -1)}>
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Move ${st.title} down`}
+                  disabled={i === subtasks.length - 1}
+                  className={iconBtn}
+                  onClick={() => move(i, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remove subtask ${st.title}`}
+                  className={`${iconBtn} text-lg`}
+                  onClick={() => onChange(subtasks.filter((x) => x.id !== st.id))}
+                >
+                  ×
+                </button>
+              </div>
+              <div className="ml-6 flex flex-wrap items-end gap-3">
+                <div className="grid grid-cols-4 border border-rule" role="group" aria-label={`Kind of ${st.title}`}>
+                  {SUB_MODES.map(([m, label]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={st.mode === m}
+                      onClick={() =>
+                        patchSub(st.id, {
+                          mode: m,
+                          ...(isIntervalMode(m) && m !== st.mode ? { interval: toIntervalDraft(defaultIntervalFor(m)) } : {}),
+                        })
+                      }
+                      className={`h-8 px-2 font-mono text-[11px] transition-colors ${
+                        st.mode === m ? 'bg-ink text-paper' : 'text-mute hover:text-ink'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {st.mode === 'timer' && (
+                  <div className="flex gap-3">
+                    <label className="flex w-16 flex-col font-mono text-[11px] text-mute">
+                      min
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        aria-label={`${st.title} minutes`}
+                        className="h-8 w-full border-b border-rule bg-transparent font-mono text-[14px] text-ink outline-none focus:border-ink"
+                        value={st.min}
+                        onChange={(e) => patchSub(st.id, { min: e.target.value })}
+                      />
+                    </label>
+                    <label className="flex w-16 flex-col font-mono text-[11px] text-mute">
+                      sec
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={59}
+                        placeholder="0"
+                        aria-label={`${st.title} seconds`}
+                        className="h-8 w-full border-b border-rule bg-transparent font-mono text-[14px] text-ink outline-none focus:border-ink"
+                        value={st.sec}
+                        onChange={(e) => patchSub(st.id, { sec: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+              {kind && (
+                <IntervalFields
+                  kind={kind}
+                  draft={st.interval}
+                  onChange={(p) => patchSub(st.id, { interval: { ...st.interval, ...p } })}
+                  className="mt-2 ml-6"
+                />
+              )}
+            </li>
+          )
+        })}
       </ul>
       <div className="flex items-center gap-2 border-b border-dashed border-mute/60">
         <input
-          value={draft}
+          value={pending}
           maxLength={120}
           aria-label="New subtask"
           placeholder="Add a subtask"
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => onPending(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault()
@@ -651,7 +818,7 @@ const SubtaskEditor = ({ subtasks, onChange }: { subtasks: Subtask[]; onChange: 
         <button
           type="button"
           aria-label="Add subtask"
-          disabled={!draft.trim()}
+          disabled={!pending.trim()}
           className="size-9 shrink-0 text-lg text-mute hover:text-ink disabled:opacity-30"
           onClick={add}
         >

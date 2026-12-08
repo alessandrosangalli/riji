@@ -44,6 +44,13 @@ export const setDone = (data: AppData, taskId: string, key: string, done: boolea
   return { ...data, tasks, done: { ...data.done, [key]: day } }
 }
 
+/** What a running timer is called: the subtask's title, or the task's. */
+export const runTitle = (data: Pick<AppData, 'tasks'>, run: { taskId: string; subId?: string }) => {
+  const task = data.tasks.find((t) => t.id === run.taskId)
+  if (!run.subId) return task?.title ?? ''
+  return task?.subtasks?.find((s) => s.id === run.subId)?.title ?? task?.title ?? ''
+}
+
 export const isSubDone = (data: AppData, taskId: string, subId: string, key: string) =>
   !!data.subDone?.[key]?.[taskId]?.[subId]
 

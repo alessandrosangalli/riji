@@ -12,7 +12,7 @@ type Props = { task: Task; rule: Rule; dateKey: string; done: boolean }
 
 export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
   const run = useStore((s) => s.data.run)
-  const live = !!run && run.taskId === task.id && run.date === dateKey
+  const live = !!run && run.taskId === task.id && !run.subId && run.date === dateKey
   const now = useNow(live && !run.paused)
   const left = live ? remainingMs(run, now) : 0
   const phase = live && run ? runPhase(run, left) : null

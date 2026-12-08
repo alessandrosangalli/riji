@@ -31,13 +31,22 @@ export const IntervalConfig = z.object({
   warnSec: z.number().int().min(0).max(300).optional(),
 })
 
-/** A step inside a task; checked off per day, like the task itself. */
+export const TaskMode = z.enum(['timer', 'check', 'rounds', 'pomodoro'])
+
+/**
+ * A step inside a task; checked off per day, like the task itself. It has its own kind:
+ * a checkbox (the default when `mode` is missing), a timer, rounds or a pomodoro.
+ */
 export const Subtask = z.object({
   id: z.string().min(1),
   title: z.string().min(1).max(120),
+  mode: TaskMode.optional(),
+  /** timer length (mode 'timer') */
+  min: z.number().int().min(0).max(1440).optional(),
+  sec: z.number().int().min(0).max(59).optional(),
+  /** interval settings when mode is 'rounds' or 'pomodoro' */
+  interval: IntervalConfig.optional(),
 })
-
-export const TaskMode = z.enum(['timer', 'check', 'rounds', 'pomodoro'])
 
 export const Task = z.object({
   id: z.string().min(1),
@@ -58,6 +67,8 @@ export const Task = z.object({
 
 export const Run = z.object({
   taskId: z.string(),
+  /** set when the timer belongs to one of the task's subtasks */
+  subId: z.string().optional(),
   date: z.string(),
   total: z.number(),
   /** epoch ms when the timer reaches zero (while running) */
@@ -100,6 +111,9 @@ export const isIntervalMode = (mode: TaskMode): mode is 'rounds' | 'pomodoro' =>
   mode === 'rounds' || mode === 'pomodoro'
 export const ruleDurationSec = (r: { min: number; sec?: number }): number =>
   Math.max(1, r.min * 60 + (r.sec ?? 0))
+
+export const subMode = (s: Subtask): TaskMode => s.mode ?? 'check'
+export const subDurationSec = (s: Subtask): number => ruleDurationSec({ min: s.min ?? 0, sec: s.sec })
 
 export const emptyData = (): AppData => ({ v: 1, updatedAt: 0, tasks: [], done: {}, run: null })
 

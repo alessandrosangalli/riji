@@ -1,7 +1,7 @@
 /** Android-only wiring: notifications, reminders kept in step with the tasks, home widget, back button. */
 import { App } from '@capacitor/app'
 import { armRunAlarms } from '../lib/alarm'
-import { remainingMs } from '../lib/schedule'
+import { remainingMs, runTitle } from '../lib/schedule'
 import { actions, useStore } from '../store'
 import { setupNotifications, syncReminders } from './notifications'
 import { checkForUpdate } from './updater'
@@ -26,7 +26,7 @@ export const startNative = async () => {
   const { data } = useStore.getState()
   if (data.run && !data.run.paused) {
     const left = remainingMs(data.run, Date.now())
-    if (left > 0) armRunAlarms(data.run, data.tasks.find((t) => t.id === data.run!.taskId)?.title ?? '')
+    if (left > 0) armRunAlarms(data.run, runTitle(data, data.run))
   }
 
   let widgetTimer: ReturnType<typeof setTimeout> | undefined

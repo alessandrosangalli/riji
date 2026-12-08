@@ -1,6 +1,6 @@
 import { formatCountdown } from '../lib/date'
 import { runPhase } from '../lib/interval'
-import { remainingMs } from '../lib/schedule'
+import { remainingMs, runTitle } from '../lib/schedule'
 import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
 
@@ -8,7 +8,7 @@ import { actions, useStore } from '../store'
 export const RunningBar = () => {
   const run = useStore((s) => s.data.run)
   const focusOpen = useStore((s) => s.focusOpen)
-  const title = useStore((s) => s.data.tasks.find((t) => t.id === s.data.run?.taskId)?.title)
+  const title = useStore((s) => (s.data.run ? runTitle(s.data, s.data.run) : ''))
   const now = useNow(!!run && !run.paused && !focusOpen)
   if (!run || focusOpen) return null
   const left = remainingMs(run, now)

@@ -3,8 +3,8 @@ import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
 import { playSound } from './lib/feedback'
 import { defaultIntervalFor, intervalTotalMs, runPhase } from './lib/interval'
-import { isSubDone, postpone, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
-import { emptyData, isIntervalMode, isTimedMode, ruleDurationSec, type AppData, type Run, type Task } from './lib/schema'
+import { isSubDone, postpone, remainingMs, ruleFor, runTitle, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
+import { emptyData, isIntervalMode, isTimedMode, ruleDurationSec, subDurationSec, subMode, type AppData, type Run, type Task } from './lib/schema'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
 export type SyncStatus = 'off' | 'syncing' | 'saved' | 'needs-auth' | 'offline' | 'error'
@@ -70,7 +70,7 @@ export const actions = {
     mutate((d) => {
       const exists = d.tasks.some((t) => t.id === task.id)
       const tasks = exists ? d.tasks.map((t) => (t.id === task.id ? task : t)) : [...d.tasks, task]
-      const run = d.run?.taskId === task.id && !isTimedMode(task.mode) ? null : d.run
+      const run = d.run?.taskId === task.id && !runStillValid(d.run, task) ? null : d.run
       if (d.run && !run) disarmAlarm()
       return { ...d, tasks, run }
     }),
@@ -121,29 +121,35 @@ export const actions = {
   },
   unskipDay: (key: string) => mutate((d) => setDaySkipped(d, key, false)),
 
-  startTimer: (taskId: string, key: string) => {
+  /** Starts the timer of a task, or of one of its subtasks when `subId` is given. */
+  startTimer: (taskId: string, key: string, subId?: string) => {
     const { data } = get()
     const task = data.tasks.find((t) => t.id === taskId)
     const rule = task && ruleFor(task, new Date(`${key}T12:00`))
-    if (!task || !rule || !isTimedMode(task.mode)) return
-    if (data.run && data.run.taskId !== taskId) showToast('Previous timer cancelled')
+    if (!task || !rule) return
+    const sub = subId ? task.subtasks?.find((s) => s.id === subId) : undefined
+    if (subId && !sub) return
+    const mode = sub ? subMode(sub) : task.mode
+    if (!isTimedMode(mode)) return
+    if (data.run && (data.run.taskId !== taskId || data.run.subId !== subId)) showToast('Previous timer cancelled')
 
     const now = Date.now()
+    const owner = { taskId, date: key, ...(sub ? { subId: sub.id } : {}) }
     let run: Run
-    if (isIntervalMode(task.mode)) {
-      const interval = task.interval ?? defaultIntervalFor(task.mode)
+    if (isIntervalMode(mode)) {
+      const interval = (sub ? sub.interval : task.interval) ?? defaultIntervalFor(mode)
       const total = intervalTotalMs(interval)
-      run = { taskId, date: key, total, end: now + total, paused: false, left: total, kind: task.mode, interval }
-      if (task.mode === 'rounds' && !(interval.prepSec && interval.prepSec > 0)) {
+      run = { ...owner, total, end: now + total, paused: false, left: total, kind: mode, interval }
+      if (mode === 'rounds' && !(interval.prepSec && interval.prepSec > 0)) {
         playSound('bell_start')
       }
     } else {
-      const total = ruleDurationSec(rule) * 1000
-      run = { taskId, date: key, total, end: now + total, paused: false, left: total, kind: 'timer' }
+      const total = (sub ? subDurationSec(sub) : ruleDurationSec(rule)) * 1000
+      run = { ...owner, total, end: now + total, paused: false, left: total, kind: 'timer' }
     }
 
     mutate((d) => ({ ...d, run }))
-    armRunAlarms(run, task.title)
+    armRunAlarms(run, runTitle(get().data, run))
     set({ focusOpen: true, finished: null })
   },
 
@@ -190,10 +196,13 @@ export const actions = {
     const { data } = get()
     const run = data.run
     if (!run) return
-    const title = data.tasks.find((t) => t.id === run.taskId)?.title ?? ''
+    const title = runTitle(data, run)
     // when the countdown ran out, let the scheduled Android notification ring
     if (remainingMs(run, Date.now()) > 0) disarmAlarm()
-    mutate((d) => ({ ...setDone(d, run.taskId, run.date, true), run: null }))
+    mutate((d) => ({
+      ...(run.subId ? setSubDone(d, run.taskId, run.subId, run.date, true) : setDone(d, run.taskId, run.date, true)),
+      run: null,
+    }))
     set({ finished: { title }, focusOpen: true })
   },
 
@@ -226,7 +235,14 @@ const rearm = () => {
   const { data } = get()
   const run = data.run
   if (!run || run.paused) return disarmAlarm()
-  armRunAlarms(run, data.tasks.find((t) => t.id === run.taskId)?.title ?? '')
+  armRunAlarms(run, runTitle(data, run))
+}
+
+/** Whether a running timer still makes sense after its task was edited. */
+const runStillValid = (run: Run, task: Task) => {
+  if (!run.subId) return isTimedMode(task.mode)
+  const sub = task.subtasks?.find((s) => s.id === run.subId)
+  return !!sub && isTimedMode(subMode(sub))
 }
 
 /** Cancels the running timer, quietly, when it belongs to what is being skipped. */

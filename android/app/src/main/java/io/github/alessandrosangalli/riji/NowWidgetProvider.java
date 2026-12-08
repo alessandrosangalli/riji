@@ -127,7 +127,8 @@ public class NowWidgetProvider extends AppWidgetProvider {
             if (end <= System.currentTimeMillis() + 5000L) {
                 String taskId = run.optString("taskId", "");
                 String date = run.optString("date", todayKey());
-                markTaskDoneInSnapshot(snapshot, taskId, date);
+                // a subtask's timer finishes only the subtask, not the task in the list
+                if (!run.has("subId")) markTaskDoneInSnapshot(snapshot, taskId, date);
                 snapshot.remove("run");
                 saveSnapshot(context, snapshot);
                 enqueueAction(context, actionJson("finish_timer", taskId, date));
@@ -152,7 +153,7 @@ public class NowWidgetProvider extends AppWidgetProvider {
         if (run != null && !run.optBoolean("paused", false) && run.optLong("end", 0L) <= now) {
             String taskId = run.optString("taskId", "");
             String date = run.optString("date", todayKey());
-            markTaskDoneInSnapshot(snapshot, taskId, date);
+            if (!run.has("subId")) markTaskDoneInSnapshot(snapshot, taskId, date);
             snapshot.remove("run");
             saveSnapshot(context, snapshot);
             enqueueAction(context, actionJson("finish_timer", taskId, date));

@@ -5,7 +5,7 @@
 import { DRIVE_FILE_NAME } from './config'
 import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { driveConfigured } from './env'
-import { remainingMs } from './lib/schedule'
+import { remainingMs, runTitle } from './lib/schedule'
 import { sampleData } from './lib/seed'
 import { emptyData, type AppData } from './lib/schema'
 import { isNative } from './platform'
@@ -79,7 +79,7 @@ const reconcile = async () => {
       syncedAt = remote.updatedAt
       if (remote.run && !remote.run.paused) {
         const left = remainingMs(remote.run, Date.now())
-        if (left > 0) armRunAlarms(remote.run, remote.tasks.find((t) => t.id === remote.run!.taskId)?.title ?? '')
+        if (left > 0) armRunAlarms(remote.run, runTitle(remote, remote.run))
         else disarmAlarm()
       } else {
         disarmAlarm()

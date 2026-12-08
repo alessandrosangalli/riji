@@ -7,7 +7,7 @@ your data stays on the device, or in a single JSON file in the Google Drive of w
 
 - **Timer tasks**: ▶ starts a countdown you can stretch or trim (−5, −1, +1, +5 min); when it ends it chimes and checks the task off, even with the screen locked.
 - **Checkbox tasks**: tick and untick.
-- **Subtasks**: break a task into steps and tick them off one by one, per day, in the list and on the timer screen. A checkbox task checks itself off when its last subtask is done.
+- **Subtasks**: break a task into steps. Each step is its own checkbox, timer, rounds or pomodoro, with its own length and settings; ▶ starts a step's timer, which checks off just that step. Steps are ticked per day, in the list and on the timer screen, and can be reordered. A checkbox task checks itself off when its last step is done.
 - **Different times on different days**: one task can have its own time and duration per weekday.
 - **One-off tasks** on a single date.
 - **Until done**: shows on its days until checked off once, then disappears.

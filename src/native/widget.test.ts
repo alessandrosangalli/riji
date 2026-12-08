@@ -116,3 +116,23 @@ describe('applyWidgetActions', () => {
     expect(next.run).toBeNull()
   })
 })
+
+describe('widget with subtask timers', () => {
+  const withSub = (): AppData => {
+    const d = sampleData()
+    d.tasks[1] = { ...d.tasks[1]!, subtasks: [{ id: 's', title: 'Outline', mode: 'timer', min: 10 }] }
+    d.run = { taskId: 't2', subId: 's', date: '2026-12-01', total: 600_000, end: 1_000, paused: false, left: 600_000, kind: 'timer' }
+    return d
+  }
+
+  it('shows the subtask title for a running subtask timer', () => {
+    expect(buildWidgetSnapshot(withSub(), new Date('2026-12-01T10:00')).run?.title).toBe('Outline')
+  })
+
+  it('finishing from the widget checks off the subtask, not the task', () => {
+    const next = applyWidgetActions(withSub(), [{ type: 'finish_timer', taskId: 't2', date: '2026-12-01', at: 1 }])
+    expect(next.subDone?.['2026-12-01']?.['t2']?.['s']).toBe(1)
+    expect(next.done['2026-12-01']?.['t2']).toBeUndefined()
+    expect(next.run).toBeNull()
+  })
+})

@@ -1,7 +1,7 @@
 /** Bridges the Zustand store with the Android 4x1 "Now" home screen widget. */
 import { registerPlugin } from '@capacitor/core'
 import { addDays, dayKey, todayKey } from '../lib/date'
-import { instancesFor, isDaySkipped, isDone, isSkipped, setDone } from '../lib/schedule'
+import { instancesFor, isDaySkipped, isDone, isSkipped, runTitle, setDone, setSubDone } from '../lib/schedule'
 import { isIntervalMode, isTimedMode, type AppData } from '../lib/schema'
 import { actions, useStore } from '../store'
 
@@ -77,7 +77,7 @@ export const buildWidgetSnapshot = (data: AppData, now = new Date()): WidgetSnap
   const run: WidgetRun | null = data.run
     ? {
         ...data.run,
-        title: data.tasks.find((t) => t.id === data.run!.taskId)?.title ?? '',
+        title: runTitle(data, data.run),
       }
     : null
 
@@ -114,7 +114,9 @@ export const applyWidgetActions = (data: AppData, queued: WidgetAction[]): AppDa
         }
       }
     } else if (a.type === 'finish_timer') {
-      next = setDone(next, a.taskId, a.date, true)
+      const run = next.run && next.run.taskId === a.taskId && next.run.date === a.date ? next.run : null
+      // a subtask's timer checks off only that subtask
+      next = run?.subId ? setSubDone(next, a.taskId, run.subId, a.date, true) : setDone(next, a.taskId, a.date, true)
       if (next.run && next.run.taskId === a.taskId) {
         next = { ...next, run: null }
       }
