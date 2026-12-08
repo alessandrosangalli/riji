@@ -1,11 +1,12 @@
 import { formatCountdown } from '../lib/date'
 import { unlockAudio } from '../lib/feedback'
 import { defaultIntervalFor, formatDurationShort, formatIntervalSummary, runPhase } from '../lib/interval'
-import { remainingMs } from '../lib/schedule'
+import { remainingMs, subProgress } from '../lib/schedule'
 import { isIntervalMode, isTimedMode, ruleDurationSec, type Rule, type Task } from '../lib/schema'
 import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
 import { CheckIcon, PlayIcon } from './icons'
+import { SubtaskList } from './SubtaskList'
 
 type Props = { task: Task; rule: Rule; dateKey: string; done: boolean }
 
@@ -16,6 +17,9 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
   const left = live ? remainingMs(run, now) : 0
   const phase = live && run ? runPhase(run, left) : null
   const isTimed = isTimedMode(task.mode)
+  const data = useStore((s) => s.data)
+  const subs = subProgress(data, task, dateKey)
+  const subsLabel = subs.total ? `${subs.done}/${subs.total} subtasks` : null
 
   const durationLabel = isIntervalMode(task.mode)
     ? formatIntervalSummary(task.interval ?? defaultIntervalFor(task.mode))
@@ -33,9 +37,9 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
         >
           <span className={live ? 'marker' : ''}>{task.title}</span>
         </span>
-        {(durationLabel || task.untilDone) && (
+        {(durationLabel || task.untilDone || subsLabel) && (
           <span className="tabular mt-0.5 font-mono text-[12px] text-mute">
-            {[durationLabel, task.untilDone && 'until done'].filter(Boolean).join(' · ')}
+            {[durationLabel, task.untilDone && 'until done', subsLabel].filter(Boolean).join(' · ')}
           </span>
         )}
       </button>
@@ -79,6 +83,10 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
             <CheckIcon className="size-3.5" />
           </span>
         </button>
+      )}
+
+      {!done && subs.total > 0 && (
+        <SubtaskList task={task} dateKey={dateKey} className="col-span-2 col-start-2 -mt-2 pr-1 pb-2 pl-4 lg:pl-5" />
       )}
 
       {live && (

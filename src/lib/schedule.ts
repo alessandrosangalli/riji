@@ -44,6 +44,37 @@ export const setDone = (data: AppData, taskId: string, key: string, done: boolea
   return { ...data, tasks, done: { ...data.done, [key]: day } }
 }
 
+export const isSubDone = (data: AppData, taskId: string, subId: string, key: string) =>
+  !!data.subDone?.[key]?.[taskId]?.[subId]
+
+/** done / total of a task's subtasks on one day (subtasks since removed don't count). */
+export const subProgress = (data: AppData, task: Task, key: string) => {
+  const subs = task.subtasks ?? []
+  return { done: subs.filter((s) => isSubDone(data, task.id, s.id, key)).length, total: subs.length }
+}
+
+/**
+ * Checks or unchecks one subtask on one day. A checkbox task is checked off when its
+ * last subtask is, and unchecked again when one of them is unchecked.
+ */
+export const setSubDone = (data: AppData, taskId: string, subId: string, key: string, done: boolean): AppData => {
+  const forTask = { ...data.subDone?.[key]?.[taskId] }
+  if (done) forTask[subId] = 1
+  else delete forTask[subId]
+  const day = { ...data.subDone?.[key], [taskId]: forTask }
+  if (!Object.keys(forTask).length) delete day[taskId]
+  const subDone = { ...data.subDone, [key]: day }
+  if (!Object.keys(day).length) delete subDone[key]
+  let next: AppData = { ...data, subDone }
+  const task = next.tasks.find((t) => t.id === taskId)
+  if (task?.mode === 'check' && task.subtasks?.length) {
+    const p = subProgress(next, task, key)
+    const all = p.done === p.total
+    if (all !== isDone(next, taskId, key)) next = setDone(next, taskId, key, all)
+  }
+  return next
+}
+
 /** Whether the user set this task, or the whole day, aside for that date. */
 export const isSkipped = (data: AppData, taskId: string, key: string) => {
   const day = data.skipped?.[key]

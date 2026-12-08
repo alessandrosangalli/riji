@@ -12,7 +12,7 @@ import {
 } from '../lib/interval'
 import { POSTPONE_OPTIONS, isSkipped, postponedKey, ruleFor } from '../lib/schedule'
 import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
-import { isDateRule, isIntervalMode, type DateRule, type IntervalConfig, type Task } from '../lib/schema'
+import { isDateRule, isIntervalMode, type DateRule, type IntervalConfig, type Subtask, type Task } from '../lib/schema'
 import { DEFAULT_DURATION_MIN } from '../lib/weekFit'
 import { isNative } from '../platform'
 import { actions, useStore } from '../store'
@@ -42,6 +42,7 @@ type Draft = {
   /** one-off dates of a repeating task (e.g. postponed occurrences), kept as they are */
   extra: DateRule[]
   remind: number | null
+  subtasks: Subtask[]
 }
 
 const DEFAULT_MIN = String(DEFAULT_DURATION_MIN)
@@ -92,6 +93,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
       interval: toIntervalDraft(defaultIntervalFor('rounds')),
       extra: [],
       remind: 0,
+      subtasks: [],
     }
   const first = task.rules[0]!
   const once = isDateRule(first)
@@ -116,6 +118,7 @@ const toDraft = (task: Task | 'new', dayKey: string): Draft => {
     interval: toIntervalDraft(intervalCfg),
     extra: once ? [] : task.rules.filter(isDateRule),
     remind: remindOf(task),
+    subtasks: (task.subtasks ?? []).map((st) => ({ ...st })),
   }
 }
 
@@ -224,6 +227,7 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
       rules.push(...d.extra)
     }
     const until = !d.once && d.untilDone
+    const subtasks = d.subtasks.map((st) => ({ ...st, title: st.title.trim() })).filter((st) => st.title)
     actions.saveTask({
       id: d.id ?? newId(),
       title,
@@ -231,6 +235,7 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
       rules,
       ...(resolvedInterval ? { interval: resolvedInterval } : {}),
       remind: d.remind,
+      ...(subtasks.length ? { subtasks } : {}),
       ...(until ? { untilDone: true, ...(d.completedOn ? { completedOn: d.completedOn } : {}) } : {}),
     })
     actions.closeEditor()
@@ -256,6 +261,8 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
           onChange={(e) => patch({ title: e.target.value })}
           className="mt-5 mb-6 w-full border-b border-ink bg-transparent pb-2 text-xl outline-none placeholder:text-mute"
         />
+
+        <SubtaskEditor subtasks={d.subtasks} onChange={(subtasks) => patch({ subtasks })} />
 
         <div className="space-y-2">
           <Segmented
@@ -589,6 +596,69 @@ const TaskForm = ({ initial, day }: { initial: Draft; day: string }) => {
         </div>
       </form>
     </Sheet>
+  )
+}
+
+/** The task's steps: rename inline, remove with ×, add with Enter or the + button. */
+const SubtaskEditor = ({ subtasks, onChange }: { subtasks: Subtask[]; onChange: (s: Subtask[]) => void }) => {
+  const [draft, setDraft] = useState('')
+  const add = () => {
+    const title = draft.trim()
+    if (!title || subtasks.length >= 50) return
+    onChange([...subtasks, { id: newId(), title }])
+    setDraft('')
+  }
+  return (
+    <div className="mb-6">
+      <p className="mb-1 font-mono text-[11px] text-mute">Subtasks</p>
+      <ul>
+        {subtasks.map((st, i) => (
+          <li key={st.id} className="flex items-center gap-2 border-b border-rule">
+            <span aria-hidden className="size-[14px] shrink-0 border-[1.5px] border-mute" />
+            <input
+              value={st.title}
+              maxLength={120}
+              aria-label={`Subtask ${i + 1}`}
+              onChange={(e) => onChange(subtasks.map((x) => (x.id === st.id ? { ...x, title: e.target.value } : x)))}
+              className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
+            />
+            <button
+              type="button"
+              aria-label={`Remove subtask ${st.title}`}
+              className="size-9 shrink-0 text-lg text-mute hover:text-ink"
+              onClick={() => onChange(subtasks.filter((x) => x.id !== st.id))}
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center gap-2 border-b border-dashed border-mute/60">
+        <input
+          value={draft}
+          maxLength={120}
+          aria-label="New subtask"
+          placeholder="Add a subtask"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              add()
+            }
+          }}
+          className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-mute"
+        />
+        <button
+          type="button"
+          aria-label="Add subtask"
+          disabled={!draft.trim()}
+          className="size-9 shrink-0 text-lg text-mute hover:text-ink disabled:opacity-30"
+          onClick={add}
+        >
+          +
+        </button>
+      </div>
+    </div>
   )
 }
 

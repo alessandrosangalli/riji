@@ -3,7 +3,7 @@ import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
 import { playSound } from './lib/feedback'
 import { defaultIntervalFor, intervalTotalMs, runPhase } from './lib/interval'
-import { postpone, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped } from './lib/schedule'
+import { isSubDone, postpone, remainingMs, ruleFor, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
 import { emptyData, isIntervalMode, isTimedMode, ruleDurationSec, type AppData, type Run, type Task } from './lib/schema'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
@@ -89,6 +89,9 @@ export const actions = {
   },
 
   toggleDone: (taskId: string, key: string) => mutate((d) => setDone(d, taskId, key, !d.done[key]?.[taskId])),
+
+  toggleSubtask: (taskId: string, subId: string, key: string) =>
+    mutate((d) => setSubDone(d, taskId, subId, key, !isSubDone(d, taskId, subId, key))),
 
   /** Sets one task aside for one day. */
   skipTask: (taskId: string, key: string) => {

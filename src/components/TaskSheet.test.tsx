@@ -216,3 +216,24 @@ describe('TaskSheet + WeekFitPreview', () => {
     expect(plank?.rules[0]).toMatchObject({ min: 1, sec: 30 })
   })
 })
+
+describe('TaskSheet subtasks', () => {
+  it('adds subtasks with Enter and saves them on the task', async () => {
+    useStore.setState({ editing: 'new' })
+    await renderSheet()
+    await setInputValue(host.querySelector('#task-title') as HTMLInputElement, 'Pack')
+    const add = host.querySelector('input[aria-label="New subtask"]') as HTMLInputElement
+    for (const t of ['Clothes', 'Charger']) {
+      await setInputValue(add, t)
+      await act(async () => {
+        add.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      })
+    }
+    expect(host.querySelectorAll('input[aria-label^="Subtask "]')).toHaveLength(2)
+    await act(async () => {
+      host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    const saved = useStore.getState().data.tasks.find((t) => t.title === 'Pack')
+    expect(saved?.subtasks?.map((s) => s.title)).toEqual(['Clothes', 'Charger'])
+  })
+})

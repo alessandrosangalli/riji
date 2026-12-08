@@ -5,13 +5,15 @@ import { isNative } from '../platform'
 import { useNow } from '../hooks/useNow'
 import { actions, useStore } from '../store'
 import { ChevronDownIcon, HankoSeal } from './icons'
+import { SubtaskList } from './SubtaskList'
 
 /** Full-screen countdown, like a single notebook page. Also shows "Done." once a timer finishes. */
 export const FocusScreen = () => {
   const open = useStore((s) => s.focusOpen)
   const run = useStore((s) => s.data.run)
   const finished = useStore((s) => s.finished)
-  const title = useStore((s) => s.data.tasks.find((t) => t.id === s.data.run?.taskId)?.title)
+  const task = useStore((s) => s.data.tasks.find((t) => t.id === s.data.run?.taskId))
+  const title = task?.title
   const now = useNow(open && !!run && !run.paused)
   if (!open || (!run && !finished)) return null
 
@@ -126,6 +128,8 @@ export const FocusScreen = () => {
         </div>
 
         <div className="flex w-full flex-col gap-5 compact-land:gap-3 wide:border-l wide:border-rule wide:pl-10 lg:pl-14">
+          {!isDone && task && run && <SubtaskList task={task} dateKey={run.date} className="border-y border-rule py-1" />}
+
           {!isDone && !phase && (
             <div className="grid grid-cols-4 border border-rule" role="group" aria-label="Adjust time">
               {[-5, -1, 1, 5].map((m) => (

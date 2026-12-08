@@ -31,6 +31,12 @@ export const IntervalConfig = z.object({
   warnSec: z.number().int().min(0).max(300).optional(),
 })
 
+/** A step inside a task; checked off per day, like the task itself. */
+export const Subtask = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1).max(120),
+})
+
 export const TaskMode = z.enum(['timer', 'check', 'rounds', 'pomodoro'])
 
 export const Task = z.object({
@@ -42,6 +48,8 @@ export const Task = z.object({
   interval: IntervalConfig.optional(),
   /** minutes before the task to remind (Android app). null = off; missing = on time */
   remind: z.number().int().min(0).max(1440).nullable().optional(),
+  /** steps inside the task, checked off per day */
+  subtasks: z.array(Subtask).max(50).optional(),
   /** shows on its days until checked off once, then disappears */
   untilDone: z.boolean().optional(),
   /** YYYY-MM-DD it was checked off (untilDone tasks only) */
@@ -69,6 +77,8 @@ export const AppData = z.object({
   tasks: z.array(Task),
   /** done[YYYY-MM-DD][taskId] = 1 */
   done: z.record(z.string(), z.record(z.string(), z.literal(1))),
+  /** subDone[YYYY-MM-DD][taskId][subtaskId] = 1 */
+  subDone: z.record(z.string(), z.record(z.string(), z.record(z.string(), z.literal(1)))).optional(),
   /** skipped[YYYY-MM-DD][taskId] = 1; the key '*' skips the whole day */
   skipped: z.record(z.string(), z.record(z.string(), z.literal(1))).optional(),
   run: Run.nullable(),
@@ -78,6 +88,7 @@ export type WeeklyRule = z.infer<typeof WeeklyRule>
 export type DateRule = z.infer<typeof DateRule>
 export type Rule = z.infer<typeof Rule>
 export type IntervalConfig = z.infer<typeof IntervalConfig>
+export type Subtask = z.infer<typeof Subtask>
 export type TaskMode = z.infer<typeof TaskMode>
 export type Task = z.infer<typeof Task>
 export type Run = z.infer<typeof Run>
