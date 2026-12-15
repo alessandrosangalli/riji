@@ -244,7 +244,9 @@ public class NowWidgetProvider extends AppWidgetProvider {
         String timeLabel = time.isEmpty() ? context.getString(R.string.widget_today) : time;
         String kindLabel = isTimer ? context.getString(R.string.widget_min_fmt, min) : context.getString(R.string.widget_task);
         views.setTextViewText(R.id.next_meta, timeLabel + " · " + kindLabel);
-        views.setTextViewText(R.id.next_progress, done + "/" + total);
+        // show the position of the task on screen (the 6th of 7), not how many are already done
+        int position = Math.min(total, done + 1);
+        views.setTextViewText(R.id.next_progress, position + "/" + total);
         views.setTextViewText(R.id.next_title, title);
 
         views.setOnClickPendingIntent(R.id.widget_root, launchPendingIntent(context, LAUNCH_OPEN_TODAY, RC_OPEN_TODAY));
