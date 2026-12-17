@@ -2,7 +2,7 @@
 """
 Generates the timer audio cues used by Android alarms/notifications (stdlib only):
 
-  android/app/src/main/res/raw/chime.wav       three clean high tones (standard timer / pomodoro end)
+  android/app/src/main/res/raw/chime.wav       soft rising G-C-E arpeggio after a short pause (timer / pomodoro end, reminders)
   android/app/src/main/res/raw/bell_start.wav  single boxing bell strike (round start)
   android/app/src/main/res/raw/bell_rest.wav   double boxing bell strike (round end -> rest)
   android/app/src/main/res/raw/bell_end.wav    triple boxing bell strike (all rounds complete)
@@ -87,11 +87,35 @@ def wood_clack(length: float = 0.09, seed: int = 1) -> list[float]:
     return out
 
 
+def soft_tone(freq: float, length: float, attack: float = 0.03, decay: float = 0.45) -> list[float]:
+    """Warm, rounded tone: smooth (raised-cosine) attack with no click, near-pure sine, long tail."""
+    n = int(RATE * length)
+    out = [0.0] * n
+    w = 2.0 * math.pi * freq
+    for i in range(n):
+        t = i / RATE
+        rise = 0.5 - 0.5 * math.cos(math.pi * t / attack) if t < attack else 1.0
+        env = rise * math.exp(-max(0.0, t - attack) / decay)
+        fade = min(1.0, (n - i) / (RATE * 0.05))  # no click at the cut
+        out[i] = (math.sin(w * t) + 0.06 * math.sin(2.0 * w * t)) * env * fade
+    return out
+
+
 def gen_chime() -> list[float]:
-    buf = [0.0] * int(RATE * 1.15)
-    for offset in (0.0, 0.3, 0.6):
-        mix_into(buf, tone(1046.5, 0.5), offset)
-    return normalize(buf, 0.8)
+    """
+    Gentle "done" cue. Kept calm on purpose, since it plays at alarm volume:
+    - starts after 0.3 s of silence so the soft vibration is felt first
+    - mid-range pitches (392-659 Hz) instead of a piercing 1 kHz beep
+    - 30 ms rounded attack instead of a 3 ms click (sharp onsets trigger the startle reflex)
+    - each note louder than the last (a short crescendo), slow spacing, consonant major chord
+    - lower overall level
+    """
+    lead = 0.3
+    buf = [0.0] * int(RATE * (lead + 2.2))
+    for offset, freq, gain in ((0.0, 392.0, 0.55), (0.42, 523.25, 0.78), (0.84, 659.25, 1.0)):
+        note = soft_tone(freq, 1.3)
+        mix_into(buf, [x * gain for x in note], lead + offset)
+    return normalize(buf, 0.55)
 
 
 def gen_bell_start() -> list[float]:

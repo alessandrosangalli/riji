@@ -38,7 +38,10 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
     static final String CHANNEL_ID = "timer_alert";
     static final int NOTIFICATION_ID = 2;
 
-    private static final long[] VIBRATION_FINAL = { 0, 300, 150, 300, 150, 500 };
+    // Final cue: a gentle swell felt before the soft chime starts (chime.wav opens with 0.3 s of silence).
+    private static final long[] VIBRATION_FINAL = { 0, 120, 220, 180 };
+    private static final long[] VIBRATION_FINAL_SWELL_TIMINGS = { 60, 60, 60, 60, 160, 60, 60, 60, 60, 60 };
+    private static final int[] VIBRATION_FINAL_SWELL_AMPS = { 30, 60, 90, 60, 0, 40, 80, 120, 80, 30 };
     private static final long[] VIBRATION_CUE = { 0, 180, 90, 180 };
 
     @Override
@@ -146,6 +149,17 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
             if (vibrator == null || !vibrator.hasVibrator()) return;
 
             long[] pattern = isFinal ? VIBRATION_FINAL : VIBRATION_CUE;
+            if (isFinal && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                VibrationEffect soft = gentleFinalEffect(vibrator);
+                if (soft != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        vibrator.vibrate(soft, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
+                    } else {
+                        vibrator.vibrate(soft, attrs);
+                    }
+                    return;
+                }
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 VibrationEffect effect = VibrationEffect.createWaveform(pattern, -1);
                 vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_ALARM));
@@ -156,6 +170,26 @@ public class TimerAlarmReceiver extends BroadcastReceiver {
                 vibrator.vibrate(pattern, -1, attrs);
             }
         } catch (Exception ignored) {}
+    }
+
+    /**
+     * Soft "done" haptic: two slow rises (rich haptics, Android 11+ when the motor supports them),
+     * else two amplitude swells. Null on phones without amplitude control (falls back to short taps).
+     */
+    private VibrationEffect gentleFinalEffect(Vibrator vibrator) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE)
+        ) {
+            return VibrationEffect.startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, 0.5f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, 0.8f, 120)
+                .compose();
+        }
+        if (vibrator.hasAmplitudeControl()) {
+            return VibrationEffect.createWaveform(VIBRATION_FINAL_SWELL_TIMINGS, VIBRATION_FINAL_SWELL_AMPS, -1);
+        }
+        return null;
     }
 
     private void postSilentNotification(Context context, String title, String body) {

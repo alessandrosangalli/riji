@@ -27,6 +27,21 @@ const playTone = (c: AudioContext, t0: number, offset: number, freq: number, dur
   osc.stop(t0 + offset + dur + 0.02)
 }
 
+/** Rounded tone with a slow attack and long tail, for the gentle "done" chime. */
+const playSoftTone = (c: AudioContext, t0: number, offset: number, freq: number, peak: number) => {
+  const gain = c.createGain()
+  const osc = c.createOscillator()
+  osc.type = 'sine'
+  osc.frequency.value = freq
+  const start = t0 + offset
+  gain.gain.setValueAtTime(0, start)
+  gain.gain.linearRampToValueAtTime(peak, start + 0.03)
+  gain.gain.setTargetAtTime(0.0001, start + 0.03, 0.45)
+  osc.connect(gain).connect(c.destination)
+  osc.start(start)
+  osc.stop(start + 1.4)
+}
+
 const playBellStrike = (c: AudioContext, t0: number, offset: number) => {
   const partials: [number, number, number][] = [
     [680, 0.28, 0.9],
@@ -52,7 +67,10 @@ export const playSound = (sound: SoundId) => {
     const t0 = c.currentTime
     switch (sound) {
       case 'chime':
-        ;[0, 0.3, 0.6].forEach((o) => playTone(c, t0, o, 1046.5, 0.45))
+        // Soft rising G-C-E after a short pause so the vibration comes first (matches chime.wav).
+        playSoftTone(c, t0, 0.3, 392, 0.09)
+        playSoftTone(c, t0, 0.72, 523.25, 0.13)
+        playSoftTone(c, t0, 1.14, 659.25, 0.16)
         break
       case 'bell_start':
         playBellStrike(c, t0, 0)
@@ -90,7 +108,8 @@ export const beep = () => playSound('chime')
 
 export const vibrate = (short = false) => {
   try {
-    navigator.vibrate?.(short ? [160, 80, 160] : [300, 150, 300, 150, 500])
+    // Final: two short, spaced taps instead of a long buzz.
+    navigator.vibrate?.(short ? [160, 80, 160] : [120, 220, 180])
   } catch {
     /* ignore */
   }
