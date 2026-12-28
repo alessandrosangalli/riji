@@ -83,9 +83,9 @@ const SubtaskRow = ({ task, sub, dateKey }: { task: Task; sub: Subtask; dateKey:
       )}
       <span className="flex min-w-0 flex-col py-1.5">
         <span
-          className={`text-[15px] leading-snug [overflow-wrap:anywhere] ${done ? 'text-mute line-through decoration-ink/60' : ''}`}
+          className={`text-[15px] leading-snug [overflow-wrap:anywhere] transition-colors duration-300 ${done ? 'text-mute' : ''}`}
         >
-          <span className={live ? 'marker' : ''}>{sub.title}</span>
+          <span className={live ? 'marker' : `strike ${done ? 'strike-on' : ''}`}>{sub.title}</span>
         </span>
         {label && <span className="tabular font-mono text-[11px] text-mute">{label}</span>}
       </span>

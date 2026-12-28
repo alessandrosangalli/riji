@@ -33,9 +33,9 @@ export const TaskRow = ({ task, rule, dateKey, done }: Props) => {
 
       <button className="flex flex-col py-3 pr-3 pl-4 text-left lg:pl-5" onClick={() => actions.openEditor(task)}>
         <span
-          className={`text-[17px] leading-snug [overflow-wrap:anywhere] ${done ? 'text-mute line-through decoration-ink/60' : ''}`}
+          className={`text-[17px] leading-snug [overflow-wrap:anywhere] transition-colors duration-300 ${done ? 'text-mute' : ''}`}
         >
-          <span className={live ? 'marker' : ''}>{task.title}</span>
+          <span className={live ? 'marker' : `strike ${done ? 'strike-on' : ''}`}>{task.title}</span>
         </span>
         {(durationLabel || task.untilDone || subsLabel) && (
           <span className="tabular mt-0.5 font-mono text-[12px] text-mute">

@@ -6,14 +6,14 @@ const MODE_KEY = `${STORAGE_PREFIX}.mode`
 
 export type Mode = 'local' | 'google'
 
-const read = (key: string) => {
+export const read = (key: string) => {
   try {
     return localStorage.getItem(key)
   } catch {
     return null
   }
 }
-const write = (key: string, value: string | null) => {
+export const write = (key: string, value: string | null) => {
   try {
     if (value === null) localStorage.removeItem(key)
     else localStorage.setItem(key, value)

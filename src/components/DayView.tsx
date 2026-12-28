@@ -17,6 +17,7 @@ export const DayView = () => {
   const { done, total } = progressFor(data, date)
   const dayOff = isDaySkipped(data, day)
   const dayComplete = !dayOff && total > 0 && done === total
+  const sealing = useStore((s) => s.sealing)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const hasUpdate = useStore((s) => !!s.update)
   const overlayOpen = useStore((s) => !!s.editing || s.settingsOpen || s.focusOpen)
@@ -109,7 +110,8 @@ export const DayView = () => {
               {DOW_LONG[date.getDay()]}
             </h1>
             <p className="tabular flex items-center gap-2 pb-2 compact-land:pb-1 font-mono text-[13px] whitespace-nowrap text-mute" aria-label={dayOff ? 'Day skipped' : `${done} of ${total} done`}>
-              {dayComplete && <HankoSeal className="h-4 w-3.5 text-seal -rotate-6" />}
+              {dayComplete && <HankoSeal className={`h-4 w-3.5 text-seal -rotate-6 ${sealing === day ? 'animate-stamp' : ''}`} />}
+              {sealing === day && <span role="status" className="sr-only">Day complete</span>}
               {dayOff ? 'day off' : (
                 <>
                   <span className="text-ink">{done}</span> / {total}

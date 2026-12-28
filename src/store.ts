@@ -3,8 +3,9 @@ import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
 import { playSound } from './lib/feedback'
 import { defaultIntervalFor, intervalTotalMs, runPhase } from './lib/interval'
-import { isSubDone, postpone, remainingMs, ruleFor, runTitle, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
+import { isDaySkipped, isSubDone, postpone, progressFor, remainingMs, ruleFor, runTitle, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
 import { emptyData, isIntervalMode, isTimedMode, ruleDurationSec, subDurationSec, subMode, type AppData, type Run, type Task } from './lib/schema'
+import { claimSeal, rewardSeal, rewardTick } from './lib/reward'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
 export type SyncStatus = 'off' | 'syncing' | 'saved' | 'needs-auth' | 'offline' | 'error'
@@ -27,6 +28,8 @@ type State = {
   settingsOpen: boolean
   toast: Toast | null
   update: Update | null
+  /** day key whose seal was just stamped, for the one-time stamp animation */
+  sealing: string | null
 }
 
 const initialMode = loadMode()
@@ -42,6 +45,7 @@ export const useStore = create<State>()(() => ({
   settingsOpen: false,
   toast: null,
   update: null,
+  sealing: null,
 }))
 
 const set = useStore.setState
@@ -49,6 +53,30 @@ const get = useStore.getState
 
 /** Applies a change to the user's data and stamps it, which triggers save + sync. */
 const mutate = (fn: (d: AppData) => AppData) => set((s) => ({ data: { ...fn(s.data), updatedAt: Date.now() } }))
+
+const dayComplete = (data: AppData, key: string) => {
+  if (isDaySkipped(data, key)) return false
+  const { done, total } = progressFor(data, parseDayKey(key))
+  return total > 0 && done === total
+}
+
+let sealTimer: ReturnType<typeof setTimeout> | undefined
+
+/**
+ * After something on day `key` was checked off: stamps the day the first time it becomes
+ * complete, otherwise a small tick. `byTimer` stays silent, since the timer chime is ringing.
+ */
+const celebrate = (before: AppData, key: string, itemDone: boolean, byTimer = false) => {
+  const after = get().data
+  if (!dayComplete(before, key) && dayComplete(after, key) && claimSeal(key)) {
+    clearTimeout(sealTimer)
+    set({ sealing: key })
+    sealTimer = setTimeout(() => set({ sealing: null }), 1500)
+    rewardSeal(byTimer)
+    return
+  }
+  if (itemDone && !byTimer) rewardTick()
+}
 
 let toastSeq = 0
 export const showToast = (message: string, undo?: () => void) => set({ toast: { id: ++toastSeq, message, undo } })
@@ -88,10 +116,19 @@ export const actions = {
     )
   },
 
-  toggleDone: (taskId: string, key: string) => mutate((d) => setDone(d, taskId, key, !d.done[key]?.[taskId])),
+  toggleDone: (taskId: string, key: string) => {
+    const before = get().data
+    const done = !before.done[key]?.[taskId]
+    mutate((d) => setDone(d, taskId, key, done))
+    celebrate(before, key, done)
+  },
 
-  toggleSubtask: (taskId: string, subId: string, key: string) =>
-    mutate((d) => setSubDone(d, taskId, subId, key, !isSubDone(d, taskId, subId, key))),
+  toggleSubtask: (taskId: string, subId: string, key: string) => {
+    const before = get().data
+    const done = !isSubDone(before, taskId, subId, key)
+    mutate((d) => setSubDone(d, taskId, subId, key, done))
+    celebrate(before, key, done)
+  },
 
   /** Sets one task aside for one day. */
   skipTask: (taskId: string, key: string) => {
@@ -204,6 +241,7 @@ export const actions = {
       run: null,
     }))
     set({ finished: { title }, focusOpen: true })
+    celebrate(data, run.date, true, true)
   },
 
   cancelTimer: () => {

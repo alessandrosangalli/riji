@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { DRIVE_FILE_NAME } from '../config'
 import { driveConfigured } from '../env'
 import { DOW, formatMonthDay, parseDayKey, todayKey } from '../lib/date'
+import { rewardSoundOn, setRewardSound } from '../lib/reward'
 import { skippedFrom } from '../lib/schedule'
 import { parseData } from '../lib/schema'
 import { connectGoogle, disconnectGoogle, exportJson, resetDevice } from '../sync'
@@ -24,6 +25,7 @@ export const SettingsSheet = () => {
   const mode = useStore((s) => s.mode)
   const sync = useStore((s) => s.sync)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [rewardSound, setRewardSoundState] = useState(rewardSoundOn)
   const fileInput = useRef<HTMLInputElement>(null)
   if (!open) return null
   const close = () => {
@@ -84,6 +86,15 @@ export const SettingsSheet = () => {
             Save to Google Drive
           </Row>
         )}
+        <Row
+          onClick={() => {
+            setRewardSound(!rewardSound)
+            setRewardSoundState(!rewardSound)
+          }}
+          hint={rewardSound ? 'on' : 'off'}
+        >
+          Completion sounds
+        </Row>
         <Row onClick={() => void exportJson(useStore.getState().data).catch(() => {})} hint=".json">
           Export data
         </Row>

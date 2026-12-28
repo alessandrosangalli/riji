@@ -148,6 +148,43 @@
   animation: dialog-in 0.18s ease-out;
 }
 
+/* Checked-off text: an ink line drawn left to right (and taken back when unticked). */
+@utility strike {
+  background-image: linear-gradient(color-mix(in srgb, var(--ink) 60%, transparent), color-mix(in srgb, var(--ink) 60%, transparent));
+  background-repeat: no-repeat;
+  background-position: 0 58%;
+  background-size: 0% 1px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-size 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+@utility strike-on {
+  background-size: 100% 1px;
+}
+
+/* The day's seal pressed onto the page: drops in slightly large and soft, lands, settles. */
+@keyframes stamp {
+  0% {
+    scale: 1.9;
+    opacity: 0;
+    filter: blur(1px);
+  }
+  55% {
+    scale: 0.9;
+    opacity: 1;
+    filter: blur(0);
+  }
+  78% {
+    scale: 1.04;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@utility animate-stamp {
+  animation: stamp 0.42s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

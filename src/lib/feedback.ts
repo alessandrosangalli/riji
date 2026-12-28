@@ -4,6 +4,17 @@ import type { SoundId } from './interval'
 let ctx: AudioContext | null = null
 let wakeLock: WakeLockSentinel | null = null
 
+/** The shared AudioContext, created on demand (call from a user gesture). */
+export const audio = () => {
+  try {
+    ctx ??= new AudioContext()
+    if (ctx.state === 'suspended') void ctx.resume()
+  } catch {
+    /* no audio */
+  }
+  return ctx
+}
+
 /** Must run inside a user gesture (tapping ▶) so timer cues are allowed to play. */
 export const unlockAudio = () => {
   try {
