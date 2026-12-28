@@ -3,9 +3,10 @@ import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
 import { playSound } from './lib/feedback'
 import { defaultIntervalFor, intervalTotalMs, runPhase } from './lib/interval'
-import { isDaySkipped, isSubDone, postpone, progressFor, remainingMs, ruleFor, runTitle, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
+import { isSubDone, postpone, remainingMs, ruleFor, runTitle, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
 import { emptyData, isIntervalMode, isTimedMode, ruleDurationSec, subDurationSec, subMode, type AppData, type Run, type Task } from './lib/schema'
 import { claimSeal, rewardSeal, rewardTick } from './lib/reward'
+import { isDayComplete, withSeals } from './lib/seals'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
 
 export type SyncStatus = 'off' | 'syncing' | 'saved' | 'needs-auth' | 'offline' | 'error'
@@ -26,6 +27,7 @@ type State = {
   finished: { title: string } | null
   editing: Task | 'new' | null
   settingsOpen: boolean
+  bookOpen: boolean
   toast: Toast | null
   update: Update | null
   /** day key whose seal was just stamped, for the one-time stamp animation */
@@ -43,6 +45,7 @@ export const useStore = create<State>()(() => ({
   finished: null,
   editing: null,
   settingsOpen: false,
+  bookOpen: false,
   toast: null,
   update: null,
   sealing: null,
@@ -52,13 +55,11 @@ const set = useStore.setState
 const get = useStore.getState
 
 /** Applies a change to the user's data and stamps it, which triggers save + sync. */
-const mutate = (fn: (d: AppData) => AppData) => set((s) => ({ data: { ...fn(s.data), updatedAt: Date.now() } }))
+const mutate = (fn: (d: AppData) => AppData) =>
+  set((s) => ({ data: { ...withSeals(s.data, fn(s.data)), updatedAt: Date.now() } }))
 
-const dayComplete = (data: AppData, key: string) => {
-  if (isDaySkipped(data, key)) return false
-  const { done, total } = progressFor(data, parseDayKey(key))
-  return total > 0 && done === total
-}
+/** Swaps in a whole other data set (import), with its own seals. */
+const replaceData = (data: AppData) => set({ data: { ...data, updatedAt: Date.now() } })
 
 let sealTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -68,7 +69,7 @@ let sealTimer: ReturnType<typeof setTimeout> | undefined
  */
 const celebrate = (before: AppData, key: string, itemDone: boolean, byTimer = false) => {
   const after = get().data
-  if (!dayComplete(before, key) && dayComplete(after, key) && claimSeal(key)) {
+  if (!isDayComplete(before, key) && isDayComplete(after, key) && claimSeal(key)) {
     clearTimeout(sealTimer)
     set({ sealing: key })
     sealTimer = setTimeout(() => set({ sealing: null }), 1500)
@@ -93,6 +94,7 @@ export const actions = {
   openEditor: (task: Task | 'new') => set({ editing: task }),
   closeEditor: () => set({ editing: null }),
   openSettings: (open: boolean) => set({ settingsOpen: open }),
+  openBook: (open: boolean) => set({ bookOpen: open }),
 
   saveTask: (task: Task) =>
     mutate((d) => {
@@ -255,10 +257,10 @@ export const actions = {
   importData: (incoming: AppData) => {
     const before = get().data
     if (before.run) disarmAlarm()
-    mutate(() => ({ ...incoming, run: null }))
+    replaceData({ ...incoming, run: null })
     set({ focusOpen: false, finished: null, settingsOpen: false })
     showToast(`Imported ${incoming.tasks.length} task${incoming.tasks.length === 1 ? '' : 's'}`, () =>
-      mutate(() => ({ ...before, run: null })),
+      replaceData({ ...before, run: null }),
     )
   },
 

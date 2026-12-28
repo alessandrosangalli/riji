@@ -3,6 +3,7 @@ import { registerPlugin } from '@capacitor/core'
 import { addDays, dayKey, todayKey } from '../lib/date'
 import { instancesFor, isDaySkipped, isDone, isSkipped, runTitle, setDone, setSubDone } from '../lib/schedule'
 import { isIntervalMode, isTimedMode, type AppData } from '../lib/schema'
+import { withSeals } from '../lib/seals'
 import { actions, useStore } from '../store'
 
 export type WidgetTask = {
@@ -136,9 +137,10 @@ export const drainWidgetActions = async () => {
   const { actions: queued, intent } = await RijiWidget.drainActions()
   if (queued && queued.length > 0) {
     useStore.setState((s) => ({
-      data: { ...applyWidgetActions(s.data, queued), updatedAt: Date.now() },
+      data: { ...withSeals(s.data, applyWidgetActions(s.data, queued)), updatedAt: Date.now() },
     }))
   }
+  if (intent) actions.openBook(false)
   if (intent === 'open_focus') {
     if (useStore.getState().data.run) actions.openFocus(true)
   } else if (intent === 'open_today') {

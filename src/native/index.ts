@@ -17,6 +17,7 @@ export const startNative = async () => {
     if (s.editing) actions.closeEditor()
     else if (s.settingsOpen) actions.openSettings(false)
     else if (s.focusOpen) actions.openFocus(false)
+    else if (s.bookOpen) actions.openBook(false)
     else void App.minimizeApp()
   })
 

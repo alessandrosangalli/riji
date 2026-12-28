@@ -20,7 +20,7 @@ export const DayView = () => {
   const sealing = useStore((s) => s.sealing)
   const touch = useRef<{ x: number; y: number } | null>(null)
   const hasUpdate = useStore((s) => !!s.update)
-  const overlayOpen = useStore((s) => !!s.editing || s.settingsOpen || s.focusOpen)
+  const overlayOpen = useStore((s) => !!s.editing || s.settingsOpen || s.focusOpen || s.bookOpen)
 
   useEffect(() => {
     if (overlayOpen) return
@@ -42,7 +42,7 @@ export const DayView = () => {
     return () => document.removeEventListener('keydown', onKey)
   }, [overlayOpen])
 
-  const skipControls = list.length > 0 && (
+  const pageFoot = (
     <div className="flex items-center justify-between gap-4 font-mono text-[12px] text-mute">
       {dayOff ? (
         <>
@@ -58,9 +58,13 @@ export const DayView = () => {
           </button>
         )
       )}
-      <span aria-hidden className="ml-auto tracking-[0.15em] text-seal/70 select-none">
+      <button
+        aria-label="Open seal book"
+        className="-mr-2 ml-auto grid h-11 place-items-center px-2 tracking-[0.15em] text-seal underline decoration-seal/40 underline-offset-4 select-none hover:decoration-seal"
+        onClick={() => actions.openBook(true)}
+      >
         日记
-      </span>
+      </button>
     </div>
   )
 
@@ -134,7 +138,7 @@ export const DayView = () => {
           New task
         </button>
 
-        {skipControls && <div className="mt-4 compact-land:mt-2 hidden wide:block">{skipControls}</div>}
+        <div className="mt-4 compact-land:mt-2 hidden wide:block">{pageFoot}</div>
       </div>
 
       {/* the page: ruled lines with a red margin rule; times sit in the margin */}
@@ -159,7 +163,7 @@ export const DayView = () => {
           )}
         </section>
 
-        {skipControls && <div className="mt-6 wide:hidden">{skipControls}</div>}
+        <div className="mt-6 wide:hidden">{pageFoot}</div>
       </div>
     </main>
   )

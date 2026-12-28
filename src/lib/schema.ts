@@ -92,6 +92,8 @@ export const AppData = z.object({
   subDone: z.record(z.string(), z.record(z.string(), z.record(z.string(), z.literal(1)))).optional(),
   /** skipped[YYYY-MM-DD][taskId] = 1; the key '*' skips the whole day */
   skipped: z.record(z.string(), z.record(z.string(), z.literal(1))).optional(),
+  /** the seal book: earned day, week and month seals (see lib/seals.ts). Missing = not rebuilt yet */
+  seals: z.record(z.string(), z.literal(1)).optional(),
   run: Run.nullable(),
 })
 

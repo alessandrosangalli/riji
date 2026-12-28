@@ -2,6 +2,7 @@ import { DayView } from './components/DayView'
 import { FocusScreen } from './components/FocusScreen'
 import { PlusIcon } from './components/icons'
 import { RunningBar } from './components/RunningBar'
+import { SealBook } from './components/SealBook'
 import { SettingsSheet } from './components/SettingsSheet'
 import { TaskSheet } from './components/TaskSheet'
 import { Toast } from './components/Toast'
@@ -30,6 +31,7 @@ export const App = () => {
       >
         <PlusIcon className="size-6" />
       </button>
+      <SealBook />
       <RunningBar />
       <FocusScreen />
       <TaskSheet />

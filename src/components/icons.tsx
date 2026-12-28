@@ -48,3 +48,22 @@ export const HankoSeal = (p: SVGProps<SVGSVGElement>) => (
   </svg>
 )
 
+/** Solid seal with the 周 ("week") mark cut out of the ink. */
+export const WeekSeal = (p: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 32 36" fill="none" aria-hidden {...p}>
+    <path d="M0 0h32v36H0z" fill="currentColor" />
+    <path d="M8 28.5V8h16v20.5M12 12.5h8M11.5 17h9M16 9.5V17M13 21h6v5h-6z" stroke="var(--paper)" strokeWidth="2.1" />
+  </svg>
+)
+/** Round seal with the 月 ("month") mark. */
+export const MonthSeal = (p: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden {...p}>
+    <circle cx="18" cy="18" r="16.8" />
+    <path d="M12 27.5c1.2-2 1.6-4 1.6-6.5V8.5h10.8v19M13.6 14.5h10.8M13.6 20.5h10.8" />
+  </svg>
+)
+export const CloseIcon = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} strokeWidth={1.8} aria-hidden {...p}>
+    <path d="M5 5l14 14M19 5 5 19" />
+  </svg>
+)
