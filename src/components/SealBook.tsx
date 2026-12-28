@@ -8,12 +8,6 @@ import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, HankoSeal, MonthSeal, Wee
 
 const monthOf = (key: string) => key.slice(0, 7)
 
-/** Each stamp lands a little differently, always the same way for the same day. */
-const hand = (d: Date) => {
-  const j = (d.getDate() * 37 + d.getMonth() * 11) % 13
-  return { rotate: `${j - 9}deg`, opacity: 0.82 + (j % 4) * 0.06 }
-}
-
 const describe = (data: AppData, key: string, state: DayState) => {
   const { done, total } = progressFor(data, parseDayKey(key))
   if (state === 'sealed') return 'Sealed. Everything done.'
@@ -85,7 +79,7 @@ const Book = () => {
         <div className="flex items-end justify-between">
           <h2 className="flex items-center gap-3 font-serif text-[clamp(36px,11vw,46px)] leading-none tracking-[-0.02em]">
             {MONTHS[first.getMonth()]}
-            {seals[monthSealKey(first)] && <MonthSeal role="img" aria-hidden={false} aria-label="Whole month sealed" className="size-9 -rotate-6 text-seal" />}
+            {seals[monthSealKey(first)] && <MonthSeal role="img" aria-hidden={false} aria-label="Whole month sealed" className="size-9 text-seal" />}
           </h2>
           <div className="-mr-3 flex">
             <button aria-label="Previous month" className={nav} disabled={month <= earliest} onClick={() => turn(-1)}>
@@ -129,15 +123,15 @@ const Book = () => {
                   </span>
                   {state === 'sealed' && (
                     <span className={inMonth ? '' : 'opacity-40'}>
-                      <HankoSeal className="h-[29px] w-[26px] text-seal" style={hand(d)} />
+                      <HankoSeal className="h-[29px] w-[26px] text-seal" />
                     </span>
                   )}
                   {state === 'off' && <i className="mt-3.5 h-px w-2.5 bg-mute" />}
                 </button>
               )
             })}
-            <div className="grid place-items-center border-l border-margin">
-              {seals[weekSealKey(start)] && <WeekSeal role="img" aria-hidden={false} aria-label="Whole week sealed" className="h-[32px] w-[28px] rotate-[5deg] text-seal" />}
+            <div className="flex justify-center border-l border-margin pt-[30px]">
+              {seals[weekSealKey(start)] && <WeekSeal role="img" aria-hidden={false} aria-label="Whole week sealed" className="h-[29px] w-[26px] text-seal" />}
             </div>
           </div>
         ))}
