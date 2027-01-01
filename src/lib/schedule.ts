@@ -153,26 +153,43 @@ export const postponedKey = (key: string, delay: Delay) => {
   return dayKey(d)
 }
 
+/** First day on or after `fromKey` where `task` has a scheduled rule (checks 7 days for weekly rules). */
+export const nextScheduledKey = (task: Task, fromKey: string): string | undefined => {
+  for (let i = 0, d = new Date(`${fromKey}T12:00`); i < 7; i++, d.setDate(d.getDate() + 1)) {
+    if (ruleFor(task, d)) return dayKey(d)
+  }
+  return undefined
+}
+
 /**
- * Moves a task from `from` to `to`, same time and length. A one-off date is moved;
- * a repeating task is skipped across `[from, to)` and added as a one-off on `to`.
+ * Postpones a task from `from` until at least `to`.
+ * - A repeating task is simply skipped across `[from, to)` and resumes on its next
+ *   regularly scheduled day on or after `to` (no extra one-off occurrence is created).
+ * - A one-off task (no weekly rules) is moved to `to` with the same time and length.
  */
 export const postpone = (data: AppData, taskId: string, from: string, to: string): AppData => {
   const task = data.tasks.find((t) => t.id === taskId)
   const rule = task && ruleFor(task, new Date(`${from}T12:00`))
   if (!task || !rule || to <= from) return data
-  const moved = { date: to, time: rule.time, min: rule.min, ...(rule.sec ? { sec: rule.sec } : {}) }
-  const rules = [
-    ...task.rules.filter((r) => !(isDateRule(r) && r.date >= from && r.date <= to)),
-    moved,
-  ]
-  const updated = { ...task, rules }
-  let next: AppData = { ...data, tasks: data.tasks.map((t) => (t.id === taskId ? updated : t)) }
-  // skip `from` and any scheduled days in between so the task stays hidden until `to`
+  const repeating = task.rules.some((r) => !isDateRule(r))
+  if (!repeating) {
+    const moved = { date: to, time: rule.time, min: rule.min, ...(rule.sec ? { sec: rule.sec } : {}) }
+    const rules = [
+      ...task.rules.filter((r) => !(isDateRule(r) && r.date >= from && r.date <= to)),
+      moved,
+    ]
+    const updated = { ...task, rules }
+    let next: AppData = { ...data, tasks: data.tasks.map((t) => (t.id === taskId ? updated : t)) }
+    if (isSkipped(next, taskId, to)) next = setSkipped(next, taskId, to, false)
+    return next
+  }
+  const rules = task.rules.filter((r) => !(isDateRule(r) && r.date >= from && r.date < to))
+  const updated = rules.length === task.rules.length ? task : { ...task, rules }
+  let next: AppData = updated === task ? data : { ...data, tasks: data.tasks.map((t) => (t.id === taskId ? updated : t)) }
+  // skip `from` and any scheduled days in between so the task stays hidden until at least `to`
   for (let d = new Date(`${from}T12:00`), key = from; key < to; d.setDate(d.getDate() + 1), key = dayKey(d)) {
     if (ruleFor(updated, d) && !isSkipped(next, taskId, key)) next = setSkipped(next, taskId, key, true)
   }
-  if (isSkipped(next, taskId, to)) next = setSkipped(next, taskId, to, false)
   return next
 }
 

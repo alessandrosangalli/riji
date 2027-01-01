@@ -174,12 +174,25 @@ describe('postpone', () => {
     expect(postponedKey('2026-12-15', { months: 1 })).toBe('2027-01-15')
   })
 
-  it('moves one weekly occurrence and leaves the other weeks alone', () => {
+  it('skips a weekly occurrence without creating an extra one-off day', () => {
+    // weekly is Mon/Wed; postponing Mon 11-30 by 1 day (to Tue 12-01) hides Mon and resumes on Wed 12-02
     const next = postpone({ ...base, tasks: [weekly] }, 'w', '2026-11-30', '2026-12-01')
     const task = next.tasks[0]!
     expect(isSkipped(next, 'w', '2026-11-30')).toBe(true)
-    expect(ruleFor(task, day('2026-12-01'))).toMatchObject({ time: '07:00', min: 30 })
-    expect(ruleFor(task, day('2026-12-07'))).toMatchObject({ time: '07:00' })
+    expect(ruleFor(task, day('2026-12-01'))).toBeUndefined()
+    expect(task.rules.filter((r) => 'date' in r)).toHaveLength(0)
+    expect(ruleFor(task, day('2026-12-02'))).toMatchObject({ time: '07:00', min: 30 })
+    expect(isSkipped(next, 'w', '2026-12-02')).toBe(false)
+  })
+
+  it('waits until the next scheduled day when postponed past unscheduled days', () => {
+    // weekly is Mon/Wed; postponing Mon 11-30 by 5 days (to Sat 12-05) skips Mon 11-30 and Wed 12-02 and resumes Mon 12-07
+    const next = postpone({ ...base, tasks: [weekly] }, 'w', '2026-11-30', '2026-12-05')
+    const task = next.tasks[0]!
+    expect(isSkipped(next, 'w', '2026-11-30')).toBe(true)
+    expect(isSkipped(next, 'w', '2026-12-02')).toBe(true)
+    expect(ruleFor(task, day('2026-12-05'))).toBeUndefined()
+    expect(ruleFor(task, day('2026-12-07'))).toMatchObject({ time: '07:00', min: 30 })
     expect(isSkipped(next, 'w', '2026-12-07')).toBe(false)
   })
 
@@ -190,18 +203,10 @@ describe('postpone', () => {
     expect(next.skipped?.['2026-11-30']).toBeUndefined()
   })
 
-  it('moves an already postponed occurrence again, keeping its weekly slot skipped', () => {
-    let d = postpone({ ...base, tasks: [weekly] }, 'w', '2026-11-30', '2026-12-02') // onto Wednesday
-    d = postpone(d, 'w', '2026-12-02', '2026-12-03')
-    const task = d.tasks[0]!
-    expect(isSkipped(d, 'w', '2026-12-02')).toBe(true)
-    expect(ruleFor(task, day('2026-12-03'))).toBeDefined()
-    expect(task.rules.filter((r) => 'date' in r)).toHaveLength(1)
-  })
-
-  it('brings the task back on a skipped target day', () => {
-    const d = postpone({ ...base, tasks: [weekly], skipped: { '2026-12-01': { w: 1 } } }, 'w', '2026-11-30', '2026-12-01')
-    expect(isSkipped(d, 'w', '2026-12-01')).toBe(false)
+  it('brings a one-off task back on a skipped target day', () => {
+    const once: Task = { id: 'o', title: 'Dentist', mode: 'check', rules: [{ date: '2026-11-30', time: '09:00', min: 30 }] }
+    const d = postpone({ ...base, tasks: [once], skipped: { '2026-12-01': { o: 1 } } }, 'o', '2026-11-30', '2026-12-01')
+    expect(isSkipped(d, 'o', '2026-12-01')).toBe(false)
   })
 
   it('skips every intermediate scheduled day when postponed by several days', () => {
@@ -214,20 +219,20 @@ describe('postpone', () => {
     }
     expect(isSkipped(next, 'd', '2026-12-05')).toBe(false)
     expect(ruleFor(next.tasks[0]!, day('2026-12-05'))).toMatchObject({ time: '21:00', min: 30 })
+    expect(next.tasks[0]!.rules.filter((r) => 'date' in r)).toHaveLength(0)
     expect(isSkipped(next, 'd', '2026-12-06')).toBe(false)
     expect(remindersFor({ ...next, tasks: [next.tasks[0]!] }, new Date('2026-11-30T12:00'))[0]?.at).toEqual(new Date('2026-12-05T21:00'))
   })
 
-  it('hides an until-done task on intermediate days until the postponed date', () => {
+  it('hides an until-done weekday task until its next weekday without creating a weekend slot', () => {
     const chore: Task = { id: 'ac', title: 'Fix the AC', mode: 'check', untilDone: true, rules: [{ days: [1, 2, 3, 4, 5], time: '09:00', min: 15 }] }
     const next = postpone({ ...base, tasks: [chore] }, 'ac', '2026-11-30', '2026-12-05') // Monday -> Saturday
     for (const k of ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']) {
       expect(isSkipped(next, 'ac', k)).toBe(true)
       expect(progressFor(next, day(k))).toEqual({ done: 0, total: 0 })
     }
-    expect(isSkipped(next, 'ac', '2026-12-05')).toBe(false)
-    expect(progressFor(next, day('2026-12-05'))).toEqual({ done: 0, total: 1 })
-    // if still unchecked on Saturday, keeps showing on Monday
+    // Saturday is not a weekday, so it stays off Saturday and resumes on Monday
+    expect(progressFor(next, day('2026-12-05'))).toEqual({ done: 0, total: 0 })
     expect(progressFor(next, day('2026-12-07'))).toEqual({ done: 0, total: 1 })
   })
 })

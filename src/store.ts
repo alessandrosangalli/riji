@@ -3,8 +3,8 @@ import { armRunAlarms, disarmAlarm } from './lib/alarm'
 import { dayKey, formatMonthDay, parseDayKey, todayKey, DOW } from './lib/date'
 import { playSound } from './lib/feedback'
 import { defaultIntervalFor, intervalTotalMs, runPhase } from './lib/interval'
-import { isSubDone, postpone, remainingMs, ruleFor, runTitle, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
-import { emptyData, isIntervalMode, isTimedMode, ruleDurationSec, subDurationSec, subMode, type AppData, type Run, type Task } from './lib/schema'
+import { isSubDone, nextScheduledKey, postpone, remainingMs, ruleFor, runTitle, setDaySkipped, setDone, setSkipped, setSubDone } from './lib/schedule'
+import { emptyData, isDateRule, isIntervalMode, isTimedMode, ruleDurationSec, subDurationSec, subMode, type AppData, type Run, type Task } from './lib/schema'
 import { claimSeal, rewardSeal, rewardTick } from './lib/reward'
 import { isDayComplete, withSeals } from './lib/seals'
 import { loadLocalData, loadMode, type Mode } from './storage/local'
@@ -141,14 +141,19 @@ export const actions = {
   unskipTask: (taskId: string, keys: string | string[]) =>
     mutate((d) => (Array.isArray(keys) ? keys : [keys]).reduce((acc, k) => setSkipped(acc, taskId, k, false), d)),
 
-  /** Moves a task from day `from` to day `to`, hiding any occurrences in between. */
+  /** Hides a repeating task until at least `to` (resuming on its next scheduled day), or moves a one-off task to `to`. */
   postponeTask: (taskId: string, from: string, to: string) => {
     const before = get().data
+    const task = before.tasks.find((t) => t.id === taskId)
+    const repeating = !!task?.rules.some((r) => !isDateRule(r))
     stopTimerIf((run) => run.taskId === taskId && run.date >= from && run.date < to)
     mutate((d) => postpone(d, taskId, from, to))
-    const date = parseDayKey(to)
-    showToast(`Moved to ${DOW[date.getDay()]} ${formatMonthDay(date)}`, () =>
-      mutate((d) => ({ ...d, tasks: before.tasks, skipped: before.skipped })),
+    const updated = get().data.tasks.find((t) => t.id === taskId) ?? task
+    const resumeKey = repeating && updated ? (nextScheduledKey(updated, to) ?? to) : to
+    const date = parseDayKey(resumeKey)
+    showToast(
+      repeating ? `Hidden until ${DOW[date.getDay()]} ${formatMonthDay(date)}` : `Moved to ${DOW[date.getDay()]} ${formatMonthDay(date)}`,
+      () => mutate((d) => ({ ...d, tasks: before.tasks, skipped: before.skipped })),
     )
   },
 

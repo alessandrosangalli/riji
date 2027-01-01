@@ -10,7 +10,7 @@ import {
   presetsFor,
   type IntervalKind,
 } from '../lib/interval'
-import { POSTPONE_OPTIONS, isSkipped, postponedKey, ruleFor } from '../lib/schedule'
+import { POSTPONE_OPTIONS, isSkipped, nextScheduledKey, postponedKey, ruleFor } from '../lib/schedule'
 import { REMIND_OPTIONS, remindOf } from '../lib/reminders'
 import { isDateRule, isIntervalMode, subMode, type DateRule, type IntervalConfig, type Subtask, type Task } from '../lib/schema'
 import { DEFAULT_DURATION_MIN } from '../lib/weekFit'
@@ -854,20 +854,22 @@ const SkipButton = ({ taskId, day }: { taskId: string; day: string }) => {
   )
 }
 
-/** Pushes the task forward from the viewed day to the chosen date, hiding days in between. */
+/** Hides a repeating task for at least the chosen period (resuming on its next scheduled day), or moves a one-off task. */
 const PostponeRow = ({ taskId, day }: { taskId: string; day: string }) => {
-  const available = useStore((s) => {
-    const task = s.data.tasks.find((t) => t.id === taskId)
-    return !!task && !!ruleFor(task, parseDayKey(day)) && !isSkipped(s.data, taskId, day) && !s.data.done[day]?.[taskId]
+  const task = useStore((s) => {
+    const t = s.data.tasks.find((item) => item.id === taskId)
+    return t && ruleFor(t, parseDayKey(day)) && !isSkipped(s.data, taskId, day) && !s.data.done[day]?.[taskId] ? t : null
   })
-  if (!available) return null
+  if (!task) return null
+  const repeating = task.rules.some((r) => !isDateRule(r))
   return (
     <div className="mt-3">
       <p className="mb-2 font-mono text-[11px] text-mute">Postpone {day === todayKey() ? 'today' : 'this day'} by</p>
       <div className="grid grid-cols-5 gap-px border border-rule bg-rule">
         {POSTPONE_OPTIONS.map(([delay, label]) => {
           const to = postponedKey(day, delay)
-          const date = parseDayKey(to)
+          const resumeKey = repeating ? (nextScheduledKey(task, to) ?? to) : to
+          const date = parseDayKey(resumeKey)
           return (
             <button
               key={label}
